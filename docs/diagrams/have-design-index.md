@@ -30,4 +30,6 @@ The accepted design contains 21 application tables covering accounts, owner appr
 
 The earlier auth ERDs, backend-architecture documents, and document/rendering scripts have been removed from the local `docs` folder. They are not current references in this index. The retained design documentation consists of the context export, accepted ERD exports and field dictionary, and links to the editable Lucidchart diagrams. A diagram is not evidence that its entire schema or behavior has been implemented.
 
-The backend has been reset to an empty Django starting point for step-by-step implementation. The trial auth implementation, its runtime data, implementation report, testing guide and Postman collection have been removed. The approved design artifacts above remain the reference for future work.
+Historical reset checkpoint: the backend was reset to an empty Django starting point before step-by-step implementation. The trial auth implementation, its runtime data, implementation report, testing guide and Postman collection were removed at that time. The approved design artifacts above remain design references.
+
+The backend now implements authentication, catalogue/cart purchasing, private Owner operations and Advisor prescription issuance. See the [current implementation checkpoint](../../README.md) and [backend code map](../../backend/CODE_MAP.md) for implemented behavior; the diagram snapshots do not establish implementation completeness.
