@@ -1,5 +1,9 @@
 # Increment 2 — Terminal authentication and mock customer dashboard
 
+UI polish — 2026-11-10: Dashboard My profile uses the shared decorative person
+SVG with its visible localized label. Fixed 1024×600 layout, payment/collection
+cues, keyboard, navigation and session behavior are preserved.
+
 ## Continuous readiness — 2026-11-07
 
 Device heartbeat/availability reads continue while hidden and retry on reconnect.

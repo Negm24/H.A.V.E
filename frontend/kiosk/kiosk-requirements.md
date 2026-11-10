@@ -1,5 +1,9 @@
 # H.A.V.E Terminal — kiosk requirements
 
+Updated: 2026-11-10 (profile icon). Dashboard My profile uses the same decorative
+person SVG as Hub instead of a target glyph. Keep its localized visible label,
+fixed frame, payment/collection cues, colors, keyboard and actions.
+
 Updated: 2026-11-07 (continuous operation). Device availability/heartbeat polling
 continues while hidden and retries on network reconnection, without customer
 activity or deadline renewal. A failed availability read does not suppress a

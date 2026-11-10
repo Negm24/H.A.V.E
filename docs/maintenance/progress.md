@@ -91,6 +91,28 @@ additional work requires new evidence or Owner instruction.
 
 ## Run ledger
 
+### 2026-11-10 — 11:50 Hub/Kiosk dashboard and profile icons
+
+- Clean existing checkout on `codex/overnight-maintenance`; acquired shared atomic
+  lock with unique owner token before writes. No other checkout or branch switch.
+- Rendered H4 and K6 at supported sizes/languages using fictional browser fixtures.
+  Replaced target-like profile symbols with shared decorative person SVG; retained
+  labels, portrait warning, separate counts, layout, actions and session behavior.
+  HI-profile/KI-profile complete, first fix attempt successful.
+- Sixteen before and 48 after captures; all after contact sheets and representative
+  original images inspected. Direction/overflow/touch size/fixed Kiosk fit and
+  focused refresh/scroll checks passed. Reduced-motion inspection found a separate
+  Kiosk collection-animation specificity defect; K6 remains open for that correction.
+- Five typechecks, 156 unit tests/31 files, all four builds passed. Unit workers
+  needed a two-worker rerun after startup timeouts. Browser regressions: 58 passed,
+  four live skips; one login timing failure passed unchanged in isolated rerun
+  (59 distinct passing cases). No test/source expectations weakened.
+- Exact source/decision/evidence files, local images, isolation limits and preview
+  commands: [dashboard evidence](../verification/2026-11-10-profile-icons.md).
+- H4/HI-profile/KI-profile milestone reached; remaining areas enumerated in UI
+  checklist. Continue the newly evidenced reduced-motion item separately, then
+  stop this run. Neither parent queue complete; no behavior proposal or decision.
+
 ### 2026-11-10 — 05:00 engineering baseline and contract coverage
 
 - Existing checkout clean on `codex/overnight-maintenance`; acquired atomic lock
