@@ -20,8 +20,9 @@ Source: `frontend/hub/src/app/routes.tsx`, feature pages and `layouts/HubLayout.
 - [ ] H1 `/login`: validation, rejected login, session boot/notice.
 - [ ] H2 `/signup`: form, phone/email codes, resend, restart dialog, completion.
 - [ ] H3 `/forgot-pin`: request, verification, replacement PIN, completion.
-- [ ] H4 `/dashboard`: four service tiles, disabled future features, QR action;
+- [x] H4 `/dashboard`: four service tiles, disabled future features, QR action;
   collection/payment/unknown-summary cues and portrait warning.
+  EN/AR, 1440/768/375px, six summary states; [10 November evidence](../verification/2026-11-10-profile-icons.md).
 - [ ] H5 `/profile`: account details and order/payment navigation.
 - [ ] H6 `/terminal-login`: camera/manual QR, unavailable/denied camera,
   challenge result/expiry. Physical phone camera remains separate acceptance.
@@ -41,6 +42,7 @@ Source: `frontend/hub/src/app/routes.tsx`, feature pages and `layouts/HubLayout.
   expiry details and browse link. No removal action is implemented.
 - [ ] HI Icon audit: header/navigation, service/profile/customer icons, QR,
   basket, catalogue and order/payment controls; selective phone labels only when clear.
+  - [x] HI-profile: shared person SVG; retain visible label and portrait warning.
 
 ## Kiosk / Terminal
 
@@ -52,6 +54,8 @@ Source: `frontend/kiosk/src/app/routes.tsx`, feature pages and `layouts/KioskFra
 - [ ] K4 `/auth/pin`: phone/PIN, validation, keyboard layouts and failed sign-in.
 - [ ] K5 `/auth/qr`: challenge, waiting, expired/rejected/unavailable states.
 - [ ] K6 `/dashboard`: customer tiles, collection-here/elsewhere and unpaid cues.
+  Six EN/AR summary states rendered at 1024×600; KI-profile complete. Reduced-motion
+  collection attention defect found; finish that item before completing this row.
 - [ ] K7 `/profile`: account and order navigation.
 - [ ] K8 `/browse`: categories and stock refresh.
 - [ ] K9 `/browse/categories/:categoryId`: product list and paging.
@@ -70,6 +74,7 @@ Source: `frontend/kiosk/src/app/routes.tsx`, feature pages and `layouts/KioskFra
   language changes and touch-keyboard constraints.
 - [ ] KI Icon audit: person/profile, authentication/QR, guest/customer actions,
   keyboard, catalogue/basket, order/receipt and warning symbols.
+  - [x] KI-profile: shared person SVG; fixed dashboard/labels/cues preserved.
 
 ## Admin
 
@@ -131,8 +136,9 @@ Source: `frontend/advisor/src/app/App.tsx` (state-based tabs at `/advisor/`).
 
 ## Evidence and findings
 
-Only A0a/AI-shell are visually complete in this run. The Doctors list is visible
-as context in the captures; its dialogs, filters and state variants remain A3.
+Completed rendered coverage: A0a/AI-shell (9 November), H4/HI-profile and KI-profile
+(10 November). K6 reduced-motion work is pending. The Doctors list was visible
+as context in earlier captures; its dialogs, filters and state variants remain A3.
 Shared cross-cutting UI6 remains pending until the relevant row variants have
 evidence. Keep the 05:00 M1–M6 queue independent in [progress](progress.md).
 
@@ -143,10 +149,20 @@ Actionable source findings within this inventory:
    icon style and a 44px target instead of a font glyph/35px target. Labels/actions
    and existing motion/focus behavior retained. Rendered before/after inspected
    at 1440/768/375px. Attempts: 1/2; successful.
-2. HI/H4 and KI/K6: profile uses `◎` / `◉` rather than a person. Pending rendered
-   evidence; preserve payment/collection cues and Kiosk size/keyboard constraints.
+2. **Completed HI-profile/KI-profile:** replaced `◎` / `◉` with one shared person
+   SVG. Sixteen before and 48 after fictional captures; EN/AR, Hub 1440/768/375px,
+   Kiosk 1024×600. Labels, portrait warning, counts and actions retained.
+   [Evidence](../verification/2026-11-10-profile-icons.md). Attempts: 1/2; successful.
 3. DI/D3: workspace tabs use `＋`, `▤`, `▧` placeholders. Pending rendered evidence;
    retain visible localized labels and all current tab/draft behavior.
+4. KI/K6/UI6: collection attention still animates under reduced motion. Rendered
+   computed animation remains `collection-attention` in four Kiosk captures.
+   Normal CSS selector has greater specificity than its reduced-motion override.
+   Authorized focused CSS correction pending; do not change session timers/cues.
+5. HI: Hub's disabled insurance tile uses a decorative diamond and its QR action
+   uses a table-like grid. Visible labels retained; finish their semantic SVG audit
+   in a later focused item. Prescriptions/document, medicines/cross, arrows, warning
+   and cart already convey their purposes; no label removal justified in this tour.
 
 Larger redesigns and behavior fixes require separate Owner proposals. No such
 change is authorized merely by this checklist.

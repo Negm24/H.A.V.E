@@ -34,6 +34,10 @@ agreements remain protected. No forced changes to already satisfactory screens.
 
 ### 05:00 - Cautious maintenance - Sol 6.1 Medium
 
+Finite source-based subqueue and dated evidence:
+[engineering coverage](engineering-coverage.md). Checked subrows do not complete
+the parent areas while their remaining journey/config/contract coverage is pending.
+
 - [ ] M1: Inspect unused files/imports/assets and verify dynamic/config references;
   delete only proven-unused eligible files, preserving history/runtime/private data.
 - [ ] M2: Investigate implemented journeys and existing tests; reproduce and report
@@ -86,6 +90,52 @@ work. Subsequent runs stop when this backlog has no actionable approved items;
 additional work requires new evidence or Owner instruction.
 
 ## Run ledger
+
+### 2026-11-10 — 11:50 Hub/Kiosk dashboard and profile icons
+
+- Clean existing checkout on `codex/overnight-maintenance`; acquired shared atomic
+  lock with unique owner token before writes. No other checkout or branch switch.
+- Rendered H4 and K6 at supported sizes/languages using fictional browser fixtures.
+  Replaced target-like profile symbols with shared decorative person SVG; retained
+  labels, portrait warning, separate counts, layout, actions and session behavior.
+  HI-profile/KI-profile complete, first fix attempt successful.
+- Sixteen before and 48 after captures; all after contact sheets and representative
+  original images inspected. Direction/overflow/touch size/fixed Kiosk fit and
+  focused refresh/scroll checks passed. Reduced-motion inspection found a separate
+  Kiosk collection-animation specificity defect; K6 remains open for that correction.
+- Five typechecks, 156 unit tests/31 files, all four builds passed. Unit workers
+  needed a two-worker rerun after startup timeouts. Browser regressions: 58 passed,
+  four live skips; one login timing failure passed unchanged in isolated rerun
+  (59 distinct passing cases). No test/source expectations weakened.
+- Exact source/decision/evidence files, local images, isolation limits and preview
+  commands: [dashboard evidence](../verification/2026-11-10-profile-icons.md).
+- H4/HI-profile/KI-profile milestone reached; remaining areas enumerated in UI
+  checklist. Continue the newly evidenced reduced-motion item separately, then
+  stop this run. Neither parent queue complete; no behavior proposal or decision.
+
+### 2026-11-10 — 05:00 engineering baseline and contract coverage
+
+- Existing checkout clean on `codex/overnight-maintenance`; acquired atomic lock
+  with unique owner token. Stayed in this checkout; no branch switch or live action.
+- Established finite E01–E21 engineering coverage independently of the UI queue.
+  Investigated Kiosk/backend session transitions, shared cookie lifecycle and
+  transport. Inventoried cleanup candidates and structural hotspots; no deletions
+  or refactor justified. Full remaining scope and backend prerequisite are in
+  [engineering evidence](engineering-coverage.md).
+- Closed feature translation test gap (`41003b6`); corrected the design index's
+  present-tense empty-backend claim while preserving history (`1949641`).
+  Each completed fix had one successful attempt; runtime behavior unchanged.
+- Fresh source checks: five typechecks, 156 unit tests/31 files, four builds;
+  standalone host-agent 16/16. Checked 82 Markdown file targets; none missing.
+  Sandbox TEMP/loopback restrictions resolved for frontend/agent checks using
+  writable temporary files and approved host-side frontend execution.
+- Backend tests not run: existing Windows venv Django 6.1.2 conflicts with declared
+  5.2.x; separate locked environment and isolated PostgreSQL/Redis remain needed.
+  No browser/visual/provider/live acceptance claimed. All screen tours remain
+  with 11:50; no screenshots needed for test/documentation changes.
+- Meaningful milestone reached; M1–M6 remain pending for remaining subrows.
+  No behavior-changing proposal or Owner decision. No push, merge, migration,
+  data alteration, deployment or service control. Release only this run's lock.
 
 ### 2026-11-09 — 11:50 UI tour: inventory and Admin navigation
 

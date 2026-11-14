@@ -1,5 +1,9 @@
 # Increment 3 — H.A.V.E Hub authentication
 
+UI polish — 2026-11-10: Dashboard My profile uses the shared decorative person
+SVG with its visible localized label. Portrait unpaid-payment warning replacement,
+collection counts, layout, navigation and refresh/session behavior are preserved.
+
 ## Current QR decision — 2026-11-06
 
 This supersedes the historical explicit approval/rejection UI described below.

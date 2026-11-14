@@ -1,5 +1,9 @@
 # H.A.V.E Hub requirements
 
+Updated: 2026-11-10 (profile icon). Dashboard My profile uses a decorative person
+SVG instead of a target glyph. Keep its localized visible label and the existing
+portrait unpaid-warning replacement, colors, counts, layout and actions.
+
 Updated: 2026-11-07 (measurement refinement). Scheduled catalogue/cart/order and
 collection-Terminal reads carry a fixed GET-only background marker. They remain
 normal authenticated requests but do not contribute journey latency/error totals.

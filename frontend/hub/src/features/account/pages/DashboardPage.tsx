@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "@have/shared/i18n";
+import { PersonIcon } from "@have/shared/ui/controls";
 import { useSession } from "../../../app/providers";
 import { useCollectionSummary } from "../../orders/hooks/use-collection-summary";
 import "../styles/order-attention.css";
@@ -27,7 +28,7 @@ export function DashboardPage() {
           aria-describedby={unpaid > 0 ? "hub-profile-payment-description" : undefined}
         >
           <span className="hub-service-icon" aria-hidden="true">
-            <span className="hub-profile-symbol">◎</span>
+            <PersonIcon className="hub-profile-symbol" />
             {unpaid > 0 && (
               <span className="hub-profile-payment-icon">⚠</span>
             )}
