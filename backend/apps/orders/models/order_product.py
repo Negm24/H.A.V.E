@@ -10,6 +10,10 @@ class OrderProduct(models.Model):
 
     order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, related_name="items")
     product = models.ForeignKey("catalogue.Product", on_delete=models.PROTECT, related_name="order_items")
+    prescription_line = models.ForeignKey(
+        "prescriptions.PrescriptionLine", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="order_items",
+    )
     terminal_stock = models.ForeignKey("terminals.TerminalStock", on_delete=models.PROTECT, related_name="order_items")
     product_name_en_snapshot = models.CharField(max_length=200)
     product_name_ar_snapshot = models.CharField(max_length=200)

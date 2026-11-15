@@ -497,3 +497,9 @@ html[dir="rtl"] .hub-qr-action > span:last-child {
     padding: 20px;
   }
 }
+
+.hub-session-notice { display: flex; align-items: center; gap: 12px; }
+.hub-session-notice > span { flex: 1; }
+.hub-notice-close { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 28px; cursor: pointer; }
+.hub-notice-close:hover { background: rgb(0 0 0 / 6%); }
+.hub-notice-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

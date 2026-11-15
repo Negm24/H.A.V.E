@@ -60,6 +60,10 @@ def account_action(*, actor, account_id, action, reason, action_id):
         profile.credential_changed_at = max(timezone.now(), profile.credential_changed_at + timedelta(microseconds=1))
         profile.save(update_fields=["credential_changed_at"])
         RefreshToken.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=timezone.now())
+        if user.account_type == "CUSTOMER":
+            from apps.orders.models import PickupPass
+            PickupPass.objects.filter(order__customer_id=user.pk,
+                status__in=["ISSUED", "SCANNED"]).update(status="DISMISSED")
     if action != "sign-out":
         user.is_disabled = action == "block"
         user.save(update_fields=["is_disabled"])

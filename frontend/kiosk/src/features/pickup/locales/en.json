@@ -1,0 +1,23 @@
+{
+  "title": "Collect your order",
+  "haveOrder": "Already paid in Hub?",
+  "scan": "Scan pickup code",
+  "code": "Pickup code",
+  "readerHint": "Present the code to the Kiosk scanner, or enter it here.",
+  "invalid": "Use the pickup code shown on your paid Hub order.",
+  "scanError": "Could not open this pickup. Check the assigned Kiosk, code expiry and whether the Kiosk is in use.",
+  "unconfirmed": "The outcome could not be confirmed. Retry this same action to check it safely.",
+  "reference": "Order ending",
+  "packs": "{{count}} packs",
+  "confirmHint": "Collect the whole paid order now?",
+  "expires": "Confirm within this many seconds",
+  "notNow": "Not now",
+  "collect": "Collect order",
+  "working": "Checking collection…",
+  "collected": "Order collected",
+  "saved": "Your order is still ready for pickup",
+  "browse": "Continue browsing? Sign in with your PIN.",
+  "signIn": "Sign in",
+  "finish": "Finish",
+  "signInError": "Could not start sign-in. Please try again."
+}

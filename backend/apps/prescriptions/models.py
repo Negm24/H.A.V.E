@@ -54,6 +54,12 @@ class Prescription(models.Model):
         blank=True,
         related_name="replacement",
     )
+    customer = models.ForeignKey(
+        "accounts.Customer", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="prescriptions",
+    )
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    disputed = models.BooleanField(default=False)
 
 
 class PrescriptionLine(models.Model):

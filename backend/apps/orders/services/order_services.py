@@ -87,7 +87,7 @@ def _locked_inventory(terminal, product_ids):
 
 def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_key,
                   customer=None, language="en", print_requested=False, terminal_session_id=None,
-                  prevent_duplicate_checkout=False):
+                  prevent_duplicate_checkout=False, prescription_selection=None):
     """Allocate FEFO stock and snapshot current prices, idempotently.
 
     The API must read the authenticated cart and verify its supplied version
@@ -110,8 +110,17 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
     fingerprint = _fingerprint(terminal=terminal.pk, customer=customer.pk if customer else None,
         items=items, cart_version=cart_version, email=email, channel=channel,
         language=language, print_requested=print_requested, terminal_session_id=terminal_session_id)
+    if prescription_selection:
+        fingerprint = _fingerprint(base=fingerprint, prescriptions=sorted(prescription_selection, key=lambda item: item["line_id"]))
     try:
         with transaction.atomic():
+            if prescription_selection and customer:
+                from apps.accounts.models import User
+                from apps.accounts.security.permissions import eligible_customer
+                user = User.objects.select_for_update().get(pk=customer.pk)
+                if (not eligible_customer(user)
+                        or user.customer.credential_changed_at != customer.credential_changed_at):
+                    raise AuthError("Customer access is no longer available.", 403)
             previous = _existing_order(str(idempotency_key), fingerprint)
             if previous:
                 current_terminal = Terminal.objects.select_for_update().get(pk=previous.terminal_id)
@@ -139,6 +148,8 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
                     from apps.orders.services.errors import CheckoutConflict
                     raise CheckoutConflict("An unfinished checkout already exists. Continue or cancel it before starting another purchase.",
                         "CHECKOUT_EXISTS", unfinished.pk)
+            from apps.prescriptions.customer_services import lock_selection
+            prescribed = lock_selection(customer, prescription_selection, items)
             products = {row.pk: row for row in Product.objects.select_for_update(of=("self",)).filter(
                 pk__in=items, is_active=True, category__is_active=True,
             ).order_by("pk")}
@@ -146,8 +157,14 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
                 raise AuthError("One or more cart products are no longer available.", 409)
             for pk, quantity in items.items():
                 product = products[pk]
-                if product.requires_prescription:
-                    raise AuthError("Prescription checkout is not available yet.", 400)
+                if product.requires_prescription and pk not in prescribed:
+                    raise AuthError("Select this medicine through a claimed prescription.", 400)
+                if pk in prescribed:
+                    from apps.prescriptions.models import PrescribingEligibility
+                    from apps.prescriptions.eligibility import formulation_signature
+                    if not PrescribingEligibility.objects.filter(product=product, approved=True, controlled=False,
+                            formulation_signature=formulation_signature(product)).exists():
+                        raise AuthError("This medicine is no longer eligible for prescription purchase.", 409)
                 if product.max_quantity_per_order is not None and quantity > product.max_quantity_per_order:
                     raise AuthError("A product exceeds its per-order quantity limit.", 400)
             slots, stock = _locked_inventory(current_terminal, items)
@@ -190,8 +207,13 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
                 language=language, print_requested=print_requested, idempotency_key=str(idempotency_key),
                 checkout_fingerprint=fingerprint, cart_version=str(cart_version), terminal_session_id=terminal_session_id,
                 expires_at=timezone.now() + timedelta(seconds=getattr(settings, "CHECKOUT_RESERVATION_SECONDS", 900)))
+            if prescribed:
+                # This selection is independent from the customer's ordinary saved basket.
+                order.cart_cleanup_completed_at = timezone.now()
+                order.save(update_fields=["cart_cleanup_completed_at"])
             for product, row, quantity in allocations:
                 line = OrderProduct.objects.create(order=order, product=product, terminal_stock=row,
+                    prescription_line=prescribed.get(product.pk),
                     product_name_en_snapshot=product.name_en, product_name_ar_snapshot=product.name_ar,
                     category_name_snapshot=product.category.name_en,
                     pack_description_snapshot=product.pack_description, unit_price=product.price,
@@ -268,6 +290,7 @@ def _cancel_locked(order, reason, *, expired=False):
     order.cancellation_reason = reason
     order.cancelled_at = timezone.now()
     order.save(update_fields=["status", "cancellation_reason", "cancelled_at"])
+    order.pickup_passes.filter(status__in=["ISSUED", "SCANNED"]).update(status="DISMISSED")
     _outcome_after_commit("order.cancelled")
     if reason == "COLLECTION_EXPIRED":
         _outcome_after_commit("order.collection_expired")
@@ -280,6 +303,8 @@ def _cancel_locked(order, reason, *, expired=False):
 @transaction.atomic
 def cancel_order(order_id, reason="CUSTOMER_CANCELLED", *, definitive_unpaid=False):
     order = Order.objects.select_for_update().get(pk=order_id)
+    if order.status == Order.Status.DISPENSING:
+        raise AuthError("Dispensing is in progress. Wait for its confirmed outcome.", 409)
     if order.payment_uncertain and not order.paid_at and not definitive_unpaid:
         raise AuthError("Payment is still being checked; the order cannot be cancelled yet.", 409)
     if definitive_unpaid:
@@ -304,7 +329,16 @@ def fulfil_order(order_id, *, terminal=None):
             _cancel_locked(order, "COLLECTION_EXPIRED", expired=True)
             expired = True
         else:
-            lines = list(order.items.select_related("product").order_by("pk"))
+            Terminal.objects.select_for_update().get(pk=order.terminal_id)
+            from apps.prescriptions.customer_services import invalid_order_prescription
+            if invalid_order_prescription(order):
+                _cancel_locked(order, "PRESCRIPTION_INVALID")
+                transaction.on_commit(lambda: _request_cancelled_refund(order.pk))
+                expired = True
+            if expired:
+                lines = []
+            else:
+                lines = list(order.items.select_related("product").order_by("pk"))
             slots, stocks = _locked_inventory(order.terminal, {line.product_id for line in lines})
             from apps.terminals.services.maintenance import require_customer_access
             require_customer_access(order.terminal)
@@ -333,7 +367,9 @@ def fulfil_order(order_id, *, terminal=None):
                         or row.batch.expiry_date < expiry_today()):
                     problem = "Reserved stock cannot be safely fulfilled; this order requires review."
                     break
-            if problem:
+            if expired:
+                pass
+            elif problem:
                 order.status = Order.Status.REVIEW_REQUIRED
                 order.save(update_fields=["status"])
             else:
@@ -359,10 +395,15 @@ def fulfil_order(order_id, *, terminal=None):
                 _receipt(order)
     # Persist deadline/review decisions even though the HTTP operation is rejected.
     if expired:
-        raise AuthError("The collection deadline has passed. A refund is being processed.", 409)
+        raise AuthError("This order is no longer eligible for collection. A refund is being processed.", 409)
     if problem:
         raise AuthError(problem, 409)
     return order
+
+
+def _request_cancelled_refund(order_id):
+    from apps.payments.services.payment_services import request_refund
+    request_refund(Order.objects.get(pk=order_id))
 
 
 def expire_orders(*, now=None):

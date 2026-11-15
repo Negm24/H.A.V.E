@@ -9,6 +9,7 @@ import { useSession } from '../../../app/providers'
 import { useHubCatalogue } from '../../catalogue/hooks/use-catalogue'
 import { useOrder } from '../hooks/use-order'
 import { OrderSummary } from '../components/OrderSummary'
+import { PickupCode } from '../components/PickupCode'
 import { useCollectionSummary } from '../hooks/use-collection-summary'
 import { useOrderClock } from '../hooks/use-order-clock'
 import { canResumeCheckout, requiresCollection, unfinishedCheckout } from '../services/payment-status'
@@ -68,6 +69,7 @@ export function OrderDetailPage() {
     {readError && <Alert>{t(readError)} <Button onClick={refresh}>{t('refresh')}</Button></Alert>}
     {loading && !order ? <p role="status">{t('loading')}</p> : order && <>
       <OrderSummary order={order} />
+      <PickupCode order={order} />
       {order.status === 'PENDING' && <p className="hub-order-note">{t(order.paid_at ? requiresCollection(order) ? 'readyForCollection' : 'paymentConfirmed' : 'paymentPending')}</p>}
       {unfinishedCheckout(order) && <p className="hub-muted">{t('checkoutSnapshot')} {t('resumeInfo')}</p>}
       {!!order.paid_at && order.cart_preserved && <p role="status" className="hub-order-note">{t('cartAfterPayment')}</p>}

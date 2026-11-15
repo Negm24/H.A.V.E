@@ -1,6 +1,7 @@
 from django.urls import path
 from .views import (
     PatientLookupView,
+    PatientSearchView,
     MedicineSearchView,
     IssueView,
     PrescriptionSearchView,
@@ -14,6 +15,7 @@ from .views import (
 )
 
 urlpatterns = [
+    path("patient-search/", PatientSearchView.as_view()),
     path("patient-lookup/", PatientLookupView.as_view()),
     path("medicines/search/", MedicineSearchView.as_view()),
     path("prescriptions/issue/", IssueView.as_view()),

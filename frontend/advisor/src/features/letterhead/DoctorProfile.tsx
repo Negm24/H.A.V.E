@@ -7,7 +7,7 @@ import "./profile.css";
 
 const editable = ["specialty", "specialty_ar", "clinic_name", "clinic_name_ar", "clinic_address", "clinic_address_ar"] as const;
 
-export function DoctorProfile({ saved }: { saved: () => void }) {
+export function DoctorProfile({ saved, dirty }: { saved: () => void; dirty: (value: boolean) => void }) {
   const { t } = useTranslation("advisor");
   const { customer, authorized, session } = useAdvisorSession();
   const [doctor, setDoctor] = useState<Doctor | null>(customer);
@@ -18,6 +18,8 @@ export function DoctorProfile({ saved }: { saved: () => void }) {
   const [code, setCode] = useState("");
   const [resendSeconds, setResendSeconds] = useState(0);
   const task = useOperation();
+  const modified = !!doctor && Object.keys(values).length > 0 && editable.some(key => String(values[key] ?? '') !== String(doctor[key] ?? ''));
+  useEffect(() => { dirty(modified); }, [modified, dirty]);
   function adopt(value: Doctor) {
     setDoctor(value);
     setValues(Object.fromEntries(editable.map(key => [key, String(value[key] ?? "")])));

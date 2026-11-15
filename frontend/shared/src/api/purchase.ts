@@ -52,3 +52,22 @@ export const terminalPurchaseApi = {
   continueResult: (id: string, signal?: AbortSignal) => terminalRequest<PaymentContinuedSession>(terminalBase + `${encodeURIComponent(id)}/result/continue/`, { method: 'POST', body: {}, signal }),
   resultActivity: (id: string, signal?: AbortSignal) => terminalRequest<void>(terminalBase + `${encodeURIComponent(id)}/result/activity/`, { method: 'POST', body: {}, signal }),
 }
+
+export type PrescriptionMedicine = components['schemas']['CustomerPrescriptionMedicine']
+export type CustomerPrescription = components['schemas']['CustomerPrescriptionOutput']
+export type PrescriptionList = components['schemas']['CustomerPrescriptionListOutput']
+export type PickupPass = components['schemas']['PickupPassOutput']
+export type PickupResult = components['schemas']['PickupResultOutput']
+const prescriptions = '/api/v1/hub/prescriptions/'
+export const hubPrescriptionApi = {
+  list: (token: string, signal?: AbortSignal) => request<PrescriptionList>(prescriptions, { bearerToken: token, signal }),
+  detail: (token: string, id: string, terminal?: string, signal?: AbortSignal) => request<CustomerPrescription>(prescriptions + encodeURIComponent(id) + '/' + (terminal ? '?terminal=' + encodeURIComponent(terminal) : ''), { bearerToken: token, signal }),
+  claim: (token: string, id: string, signal?: AbortSignal) => request<CustomerPrescription>(prescriptions + encodeURIComponent(id) + '/claim/', { method:'POST', body:{}, bearerToken:token, signal }),
+  checkout: (token: string, body: {terminal_serial:string;lines:{line_id:number;quantity:number}[];idempotency_key:string;language:'en'|'ar'}, signal?:AbortSignal) => request<CheckoutResult>(prescriptions + 'checkout/', {method:'POST', body, bearerToken:token, signal}),
+  pickupPass: (token: string, orderId: string, signal?: AbortSignal) => request<PickupPass>(base + encodeURIComponent(orderId) + '/pickup-pass/', { method:'POST',body:{},bearerToken:token,signal }),
+}
+export const terminalPickupApi = {
+  scan: (code:string, signal?:AbortSignal) => terminalRequest<PickupResult>(terminalBase+'pickup/scan/',{method:'POST',body:{code},signal}),
+  confirm: (code:string, signal?:AbortSignal) => terminalRequest<PickupResult>(terminalBase+'pickup/confirm/',{method:'POST',body:{code},signal}),
+  dismiss: (code:string, signal?:AbortSignal) => terminalRequest<PickupResult>(terminalBase+'pickup/dismiss/',{method:'POST',body:{code},signal}),
+}

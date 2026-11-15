@@ -13,6 +13,32 @@ class LookupInput(StrictInputSerializer):
         return normalize_phone_number(value)
 
 
+class PatientSearchInput(StrictInputSerializer):
+    phone_prefix = serializers.CharField(min_length=6, max_length=32)
+
+    def validate_phone_prefix(self, value):
+        import re
+        value = ''.join(str(int(char)) if char.isdecimal() else char for char in value)
+        value = re.sub(r'[\s()-]', '', value)
+        if value.startswith('0020'):
+            value = '+' + value[2:]
+        if value.startswith('01'):
+            value = '+20' + value[1:]
+        if not re.fullmatch(r'\+201[0125][0-9]{3,8}', value):
+            raise serializers.ValidationError('Enter at least six digits of an Egyptian mobile number.')
+        return value
+
+
+class AdvisorPatientSuggestion(serializers.Serializer):
+    patient_phone_number = serializers.CharField()
+    patient_first_name = serializers.CharField()
+    patient_last_name = serializers.CharField()
+
+
+class AdvisorPatientSuggestions(serializers.Serializer):
+    items = AdvisorPatientSuggestion(many=True)
+
+
 class LineInput(StrictInputSerializer):
     product_id = serializers.IntegerField(min_value=1)
     instructions = serializers.CharField(max_length=4000, trim_whitespace=False, required=False, allow_blank=True, default="")

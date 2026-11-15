@@ -56,13 +56,13 @@ export function DashboardPage() {
             →
           </span>
         </Link>
-        <button className="hub-service" disabled>
+        <Link className="hub-service hub-service--active" to="/prescriptions">
           <span className="hub-service-icon" aria-hidden="true">
             ▤
           </span>
           <h2>{t("prescriptions")}</h2>
-          <span className="hub-pill">{t("comingLater")}</span>
-        </button>
+          <span className="hub-service-arrow" aria-hidden="true">→</span>
+        </Link>
         <Link className="hub-service hub-service--active" to="/browse">
           <span className="hub-service-icon" aria-hidden="true">
             ✚

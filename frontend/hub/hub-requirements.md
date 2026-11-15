@@ -60,6 +60,8 @@ and live backend contract take precedence over obsolete prototype descriptions.
 
 # H.A.V.E — Requirements Specification
 
+**Prescription purchase and pickup agreement — 2026-11-15:** Hub customers explicitly claim prescriptions using the exact verified phone, including prescriptions issued before registration. Current/previous records retain signed instructions and expose purchase balances. Customers select or exclude medicine lines and choose pack counts before payment. Paid orders have fixed contents and support eligible cancellation/refund before collection. A three-minute, order-and-machine-bound pickup QR is displayed in Hub for any eligible paid collection order. An idle Kiosk reader scans the phone, asks Collect order or Not now, and offers optional normal PIN sign-in afterward. The code grants collection authority only. Existing payment and collection deadlines remain authoritative. See docs/hub-prescriptions-pickup-contract.md.
+
 **Advisor v1 agreement — 2026-11-08:** An approved doctor sees the patient physically at a clinic or hospital and uses Advisor to identify them, issue a structured prescription, find/revoke/correct their own issued records, and optionally download a formal A4 clinic-branded PDF. Eligible reviewed academic catalogue Rx and OTC products may be included. Issuance ends this milestone. Customer claiming, Hub/Kiosk prescription purchasing, partial fulfilment and collection follow separately. Advisor is bilingual/RTL. PDFs use bilingual labels, English medicine details, verbatim doctor-authored instructions and one blank signature space at the physical bottom left of the final page. Logo and letterhead details are snapshotted at issuance.
 
 **Advisor structured instructions — 2026-11-08:** Each medicine supports structured directions, custom verbatim text, or explicit no instructions recorded. Structured directions separate amount per dose, specific Cairo daily times / hourly intervals / daily frequency / selected meals / once only / as-needed use, food relation, treatment duration, and optional notes. As-needed use records a reason, minimum interval and maximum doses per 24 hours. Dose units are fixed from the stored catalogue dosage form, never manually entered or clinically calculated; unknown forms use custom instructions. Treatment duration is distinct from prescription validity. Persist signed dosage snapshots and bilingual rendered directions; preserve historical prescriptions unchanged.
@@ -651,8 +653,17 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   checks/builds and standard/live/private-origin regressions establish readiness;
   previously completed manual checks are recorded as user-verified separately.
 
-Implementation details and interfaces: [Admin contract](../../docs/admin-implementation-contract.md)
-and [Admin app guide](../CODEX-Increment-5.md).
+Implementation details and interfaces: [Admin contract](docs/admin-implementation-contract.md)
+and [Admin app guide](frontend/CODEX-Increment-5.md).
+
+## 8. Hub prescriptions and express pickup
+
+- **FR-122** A verified customer shall explicitly claim prescriptions assigned to the exact canonical phone, including after delayed registration. Preserve original signed identity and use account identity for customer display. Conflicting or disputed claims are denied. Expired/revoked records remain readable after authorized claim.
+- **FR-123** Hub shall show current and previous prescriptions with issuer, clinic, dates, signed instructions, authorized packs, dispensed packs, held packs and refill balances. Customers may exclude lines or buy fewer packs at an eligible selected machine. Finish the current supply before using another permitted refill.
+- **FR-124** Checkout shall atomically reserve stock and prescription allowance. Cancellation or confirmed expiry releases holds. Verified dispensing consumes each pack once, including under concurrent purchases at different machines. An invalid purchased prescription stops the whole paid order and initiates its full refund.
+- **FR-125** Any eligible paid customer collection order may receive an opaque three-minute pickup pass bound to that order, customer credential generation and assigned machine. Replacing or dismissing it invalidates the previous pass. Passes cannot extend the original collection deadline and never authorize account login.
+- **FR-126** Idle Kiosks shall accept a keyboard-wedge QR reader and an explicit scan/entry alternative. The pickup prompt shows only the order suffix and pack count. Collect order rechecks authorization and dispenses once. Not now invalidates the pass while preserving the order. Active/unknown sessions, maintenance, disabled machines, wrong machines, expired codes and revoked credentials deny pickup.
+- **FR-127** After collection or Not now, offer Sign in and Finish. Sign in prefills only the phone in memory and requires the normal PIN. Finish or timeout clears private pickup state. Pickup confirmation reserves machine access against session creation and maintenance until dismissal, completion or pass expiry.
 
 <!-- END PROJECT REQUIREMENTS SNAPSHOT -->
 
@@ -816,3 +827,13 @@ Updated: 2026-10-19 (warning icon background). In portrait, the profile icon's
 container uses the soft warning background when the unpaid-payment warning is
 present. Normal/landscape profile icons retain their existing purple background.
 
+
+Updated 2026-11-14: The Hub session-restoration warning has a localized, keyboard-accessible close button. Dismissal clears only the displayed warning.
+
+Updated 2026-11-15 (My prescriptions presentation): Use a clear collection-Kiosk,
+medicine-selection and purchase-review hierarchy. Keep signed instructions visible,
+make remaining supply prominent and disclose supporting pack/refill balances.
+Label per-pack prices and distinguish prescription allowance from selected-Kiosk
+stock. Keyboard-accessible Current/Previous views, readable quantity guidance,
+phone/RTL layouts and reduced-motion transitions preserve all existing claim,
+authorization, checkout and recovery behavior.

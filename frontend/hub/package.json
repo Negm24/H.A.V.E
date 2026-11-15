@@ -12,6 +12,7 @@
     "@have/shared": "workspace:*",
     "@hookform/resolvers": "5.9.1",
     "@zxing/browser": "^0.2.1",
+    "qrcode.react": "4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "7.89.0",

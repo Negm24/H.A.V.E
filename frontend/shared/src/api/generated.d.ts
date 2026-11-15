@@ -211,6 +211,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminals/orders/pickup/scan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_terminals_orders_pickup_scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminals/sessions/": {
         parameters: {
             query?: never;
@@ -500,6 +516,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["api_v1_hub_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/prescriptions/{prescription_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hub_prescription_detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1103,6 +1135,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminals/orders/pickup/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_terminals_orders_pickup_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminals/orders/{order_id}/result/end/": {
         parameters: {
             query?: never;
@@ -1366,6 +1414,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_advisor_patient_lookup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/advisor/patient-search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_advisor_patient_search_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1740,6 +1804,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hub/orders/{order_id}/pickup-pass/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_hub_orders_pickup_pass_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hub/orders/{order_id}/reorder/": {
         parameters: {
             query?: never;
@@ -1782,6 +1862,54 @@ export interface paths {
         get: operations["api_v1_hub_payments_cards_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/prescriptions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hub_prescriptions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/prescriptions/checkout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_hub_prescriptions_checkout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/prescriptions/{prescription_id}/claim/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_hub_prescriptions_claim_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2716,6 +2844,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminals/orders/pickup/dismiss/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_terminals_orders_pickup_dismiss_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminals/orders/summary/": {
         parameters: {
             query?: never;
@@ -2931,6 +3075,14 @@ export interface components {
             patient_last_name?: string;
             /** Format: date */
             patient_date_of_birth?: string;
+        };
+        AdvisorPatientSuggestion: {
+            patient_phone_number: string;
+            patient_first_name: string;
+            patient_last_name: string;
+        };
+        AdvisorPatientSuggestions: {
+            items: components["schemas"]["AdvisorPatientSuggestion"][];
         };
         AdvisorPrescription: {
             /** Format: uuid */
@@ -3212,6 +3364,59 @@ export interface components {
             phone_number: string;
             pin: string;
         };
+        CustomerPrescriptionListOutput: {
+            prescriptions: components["schemas"]["CustomerPrescriptionOutput"][];
+            unclaimed: components["schemas"]["UnclaimedPrescriptionOutput"][];
+        };
+        CustomerPrescriptionMedicine: {
+            id: number;
+            product_id: number;
+            name_en: string;
+            strength: string;
+            dosage_form: string;
+            pack_description: string;
+            instructions: string;
+            instructions_ar?: string;
+            authorized_packs: number;
+            dispensed_packs: number;
+            held_packs: number;
+            available_packs: number;
+            total_remaining_packs: number;
+            refills_remaining: number;
+            supply_number: number;
+            stock_quantity: number | null;
+            purchase_limit: number;
+            /** Format: decimal */
+            price: string;
+            image_url: string | null;
+            unavailable_reason: string | null;
+        };
+        CustomerPrescriptionOutput: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            status: components["schemas"]["CustomerPrescriptionOutputStatusEnum"];
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            claimed_at: string | null;
+            doctor: components["schemas"]["PrescriptionDoctorIdentity"];
+            clinic: components["schemas"]["PrescriptionClinicIdentity"];
+            patient: components["schemas"]["PrescriptionPatientIdentity"];
+            lines: components["schemas"]["CustomerPrescriptionMedicine"][];
+            orders: string[];
+        };
+        /**
+         * @description * `ACTIVE` - ACTIVE
+         *     * `EXPIRED` - EXPIRED
+         *     * `REVOKED` - REVOKED
+         *     * `FULFILLED` - FULFILLED
+         *     * `DISPUTED` - DISPUTED
+         * @enum {string}
+         */
+        CustomerPrescriptionOutputStatusEnum: "ACTIVE" | "EXPIRED" | "REVOKED" | "FULFILLED" | "DISPUTED";
         CustomerSignup: {
             first_name: string;
             last_name: string;
@@ -3869,6 +4074,9 @@ export interface components {
             medical_school?: string;
             professional_license_number?: string;
         };
+        PatientSearchInput: {
+            phone_prefix: string;
+        };
         PaymentOutcomeOutput: {
             status: components["schemas"]["TransactionStatusEnum"];
             count: number;
@@ -3905,10 +4113,57 @@ export interface components {
          * @enum {string}
          */
         PeriodEnum: "today" | "week" | "month" | "year" | "all";
+        PickupCodeInput: {
+            code: string;
+        };
+        PickupPassOutput: {
+            code: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            order_id: string;
+        };
+        PickupResultOutput: {
+            status: string;
+            reference_suffix: string;
+            pack_count: number;
+            /** Format: date-time */
+            expires_at: string;
+            phone_number: string | null;
+        };
         Position: {
             slot_id: number;
             row: number;
             column: number;
+        };
+        PrescriptionCheckoutInput: {
+            terminal_serial: string;
+            lines: components["schemas"]["PrescriptionSelectionLine"][];
+            /** Format: uuid */
+            idempotency_key: string;
+            /** @default en */
+            language: components["schemas"]["LanguageEnum"];
+        };
+        PrescriptionClinicIdentity: {
+            name: string;
+            name_ar?: string;
+            address: string;
+            address_ar?: string;
+        };
+        PrescriptionDoctorIdentity: {
+            first_name: string;
+            last_name: string;
+            name_ar?: string;
+        };
+        PrescriptionPatientIdentity: {
+            first_name: string;
+            last_name: string;
+            /** Format: date */
+            date_of_birth: string;
+        };
+        PrescriptionSelectionLine: {
+            line_id: number;
+            quantity: number;
         };
         PreviewInput: {
             alignment?: components["schemas"]["AlignmentEnum"];
@@ -4214,6 +4469,15 @@ export interface components {
             reason: string;
             /** Format: uuid */
             action_id: string;
+        };
+        UnclaimedPrescriptionOutput: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         VerificationDocumentOutput: {
             kind: components["schemas"]["KindEnum"];
@@ -4797,6 +5061,31 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    api_v1_terminals_orders_pickup_scan_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupCodeInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PickupCodeInput"];
+                "multipart/form-data": components["schemas"]["PickupCodeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupResultOutput"];
                 };
             };
         };
@@ -5653,6 +5942,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    hub_prescription_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPrescriptionOutput"];
                 };
             };
         };
@@ -7599,6 +7909,31 @@ export interface operations {
             };
         };
     };
+    api_v1_terminals_orders_pickup_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupCodeInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PickupCodeInput"];
+                "multipart/form-data": components["schemas"]["PickupCodeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupResultOutput"];
+                };
+            };
+        };
+    };
     api_v1_terminals_orders_result_end_create: {
         parameters: {
             query?: never;
@@ -8331,6 +8666,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdvisorPatientLookup"];
+                };
+            };
+        };
+    };
+    api_v1_advisor_patient_search_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientSearchInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatientSearchInput"];
+                "multipart/form-data": components["schemas"]["PatientSearchInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorPatientSuggestions"];
                 };
             };
         };
@@ -9441,6 +9801,27 @@ export interface operations {
             };
         };
     };
+    api_v1_hub_orders_pickup_pass_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPassOutput"];
+                };
+            };
+        };
+    };
     api_v1_hub_orders_reorder_create: {
         parameters: {
             query?: never;
@@ -9627,6 +10008,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    hub_prescriptions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPrescriptionListOutput"];
+                };
+            };
+        };
+    };
+    api_v1_hub_prescriptions_checkout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrescriptionCheckoutInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrescriptionCheckoutInput"];
+                "multipart/form-data": components["schemas"]["PrescriptionCheckoutInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOutput"];
+                };
+            };
+        };
+    };
+    api_v1_hub_prescriptions_claim_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPrescriptionOutput"];
                 };
             };
         };
@@ -12004,6 +12450,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    api_v1_terminals_orders_pickup_dismiss_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupCodeInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PickupCodeInput"];
+                "multipart/form-data": components["schemas"]["PickupCodeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupResultOutput"];
                 };
             };
         };

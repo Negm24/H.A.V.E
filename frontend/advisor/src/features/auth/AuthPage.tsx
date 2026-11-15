@@ -1,3 +1,4 @@
+import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { advisorApi, type RecordData } from "@have/shared/api/advisor";
 import { useTranslation } from "@have/shared/i18n";
@@ -149,7 +150,7 @@ export function AuthPage() {
           >
             {step?.secret ? (
               <div className="advisor-enrollment">
-                <p>{t("enroll")}</p>
+                <p>{t("enroll")}</p>{typeof step.otpauth_uri === "string" && <div className="advisor-authenticator-qr"><QRCodeSVG value={step.otpauth_uri} size={180} marginSize={4} title={t("authenticatorQr")} /></div>}
                 <code dir="ltr">{String(step.secret)}</code>
               </div>
             ) : null}

@@ -58,3 +58,8 @@
 .hub-saved-card-list>article>span { font-size:28px; color:var(--color-primary); }
 .hub-saved-card-list small { color:var(--color-text-secondary); font-size:13px; }
 @media(max-width:600px) { .hub-terminal-grid,.hub-saved-card-list,.hub-profile-services { grid-template-columns:1fr; } .hub-terminal-option { padding:20px; } .hub-order-line { flex-wrap:wrap; } .hub-order-line>div:last-child { flex:1; align-items:flex-end; } .hub-order-dates { gap:16px; } .hub-order-heading h1 { font-size:22px; } .hub-order-card { padding:18px; } .hub-checkout-items>div { flex-wrap:wrap; } }
+.hub-pickup-code { background:#f0ecfa; border:1px solid #d9d0ed; border-radius:18px; padding:24px; margin:20px 0; }
+.hub-pickup-code h2 { margin:0 0 8px; font-size:20px; }
+.hub-pickup-pass { text-align:center; margin-top:20px; }
+.hub-pickup-qr { display:inline-flex; padding:8px; background:#fff; border-radius:14px; }
+.hub-pickup-pass [role=timer] { font-size:18px; font-weight:650; }

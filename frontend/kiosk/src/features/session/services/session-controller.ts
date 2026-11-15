@@ -11,6 +11,7 @@ const ACTIVITY_GAP_MS = 5_000
 export function createSessionController(api: Pick<typeof terminalApi, 'start' | 'activity' | 'end' | 'login' | 'me' | 'createQr' | 'qrStatus' | 'completeQr'> = terminalApi, now = Date.now) {
   let state = fresh()
   let token = ''
+  let pinPhone = ''
   let epoch = 0
   let abort = new AbortController()
   let deadline = 0
@@ -38,6 +39,7 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
     abort = new AbortController()
     queue = Promise.resolve()
     token = ''
+    pinPhone = ''
     clearTimeout(trailing)
     trailing = undefined
     lastActivity = -Infinity
@@ -155,6 +157,9 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
   }
 
   return {
+    preparePinLogin: (phone:string) => {pinPhone=phone},
+    getPinPhone: () => pinPhone,
+    clearPinPhone: () => {pinPhone=''},
     // Feature operations join the same queue as login/activity/end. The token is
     // resolved at execution time, never exposed through React state or storage.
     request: <T>(work: (currentToken: string, signal: AbortSignal) => Promise<T>) => query(signal => work(token, signal)),

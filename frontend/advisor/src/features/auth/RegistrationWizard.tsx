@@ -133,7 +133,7 @@ export function RegistrationWizard({ back }: { back: (submitted?: boolean) => vo
         {initializing && <p role="status">{t('loading')}</p>}
         <ErrorNotice message={error} />
         {draft && <p className="advisor-registration-expiry">{t('registration.draftExpiry', { date: date(draft.expires_at) })}</p>}
-        <form className="advisor-registration-form" onSubmit={event => void advance(event)}>
+        <form key={step} className="advisor-registration-form" data-step={step} onSubmit={event => void advance(event)}>
           <fieldset disabled={busy || initializing}>
             {step === 0 && <>
               <div className="advisor-registration-section-heading"><RegistrationIcon name="doctor" /><h3>{t('registration.doctorIdentity')}</h3></div>

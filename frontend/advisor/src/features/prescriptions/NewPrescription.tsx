@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { latinDigits } from "@have/shared/auth/input";
+import { MedicineSearchResults } from "./MedicineSearchResults";
+import { PatientFinder } from "./PatientFinder";
 import { ApiError } from "@have/shared/api";
 import {
   advisorApi,
@@ -16,11 +19,13 @@ import {
   Dialog,
   ErrorNotice,
   Input,
+  NumberInput,
   downloadBlob,
   useOperation,
+  useSearchOperation,
 } from "../../components/ui";
 
-import { DosageEditor, dosagePayload, instructionPreview, editDosage, type Dosage } from "./DosageEditor";
+import { DosageEditor, instructionsComplete, dosagePayload, instructionPreview, editDosage, type Dosage } from "./DosageEditor";
 
 const blankPatient = (): Patient => ({
   patient_phone_number: "",
@@ -29,8 +34,10 @@ const blankPatient = (): Patient => ({
   patient_date_of_birth: "",
 });
 
-type Line = Omit<PrescriptionLine, "dosage"> & {
+type Line = Omit<PrescriptionLine, "dosage" | "quantity" | "refills"> & {
   dosage?: Dosage;
+  quantity: number | string;
+  refills: number | string;
   name_en: string;
   strength: string;
   pack_description: string;
@@ -45,8 +52,10 @@ export function NewPrescription({
   view: (value: Prescription) => void;
 }) {
   const { t } = useTranslation("advisor"),
-    { authorized } = useAdvisorSession(),
-    task = useOperation();
+    { authorized, customer: doctor } = useAdvisorSession(),
+    task = useOperation(), medicineTask = useSearchOperation();
+  const finder = useRef<HTMLDivElement>(null);
+  const [medicineResultsOpen,setMedicineResultsOpen] = useState(false);
   const [correcting, setCorrecting] = useState(replacement);
   const [patient, setPatient] = useState<Patient>(() =>
     correcting
@@ -58,6 +67,9 @@ export function NewPrescription({
         }
       : blankPatient(),
   );
+  const [patientLookupBusy, setPatientLookupBusy] = useState(false);
+  const [patientMessage, setPatientMessage] = useState('');
+  const patientPending = useCallback((busy: boolean) => setPatientLookupBusy(busy), []);
   const [confirmed, setConfirmed] = useState(false),
     [query, setQuery] = useState(""),
     [medicines, setMedicines] = useState<Medicine[]>([]),
@@ -84,6 +96,16 @@ export function NewPrescription({
   const [submitted, setSubmitted] = useState<RecordData | null>(null),
     [actionId, setActionId] = useState(() => crypto.randomUUID()),
     [issued, setIssued] = useState<Prescription | null>(null);
+  const phoneDigits = latinDigits(patient.patient_phone_number).replace(/[^0-9]/g, '');
+  const localPhone = phoneDigits.replace(/^(?:0020|20)/, '0');
+  const birthDate = patient.patient_date_of_birth;
+  const parsedBirth = new Date(`${birthDate}T00:00:00Z`);
+  const today = new Intl.DateTimeFormat('en-CA', {timeZone:'Africa/Cairo', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+  const validBirth = /^\d{4}-\d{2}-\d{2}$/.test(birthDate) && Number.isFinite(parsedBirth.getTime())
+    && parsedBirth.toISOString().slice(0, 10) === birthDate && birthDate <= today;
+  const validName = (name: string) => /^[A-Za-z][A-Za-z '-]{0,31}$/.test(name.trim().replace(/\s+/g, ' '));
+  const canConfirmPatient = /^01[0125]\d{8}$/.test(localPhone) && validBirth
+    && validName(patient.patient_first_name) && validName(patient.patient_last_name);
   const isDirty = !issued && (!!patient.patient_phone_number || !!lines.length);
   useEffect(() => {
     dirty(isDirty);
@@ -112,30 +134,8 @@ export function NewPrescription({
       maxLength={key.includes("phone") ? 32 : 32}
     />
   );
-  const lookup = () =>
-    task.run(
-      () =>
-        authorized((token) =>
-          advisorApi.read<Patient>(token, "patient-lookup/", {
-            method: "POST",
-            body: { phone_number: patient.patient_phone_number },
-          }),
-        ),
-      (result) => {
-        setPatient(
-          result.found
-            ? result
-            : {
-                ...blankPatient(),
-                patient_phone_number: result.patient_phone_number,
-              },
-        );
-        setConfirmed(false);
-        setLookupNotice(result.found ? "" : t("manualPatient"));
-      },
-    );
   const search = (page = 1) =>
-    task.run(
+    medicineTask.run(
       () =>
         authorized((token) =>
           advisorApi.read<Page<Medicine>>(token, "medicines/search/", {
@@ -150,8 +150,18 @@ export function NewPrescription({
         setMedicinePage(page);
       },
     );
-  const issue = () =>
-    task.run(
+  useEffect(() => {
+    if (submitted || issued) return;
+    if (!query.trim()) { setMedicines([]); setMedicineTotal(0); setHasSearched(false); return; }
+    const timer = window.setTimeout(() => void search(), 300);
+    return () => { clearTimeout(timer); medicineTask.invalidate(); };
+  }, [query, submitted, issued]);
+  const issue = () => {
+    if (!submitted && (patientLookupBusy || !confirmed || !canConfirmPatient)) {
+      setReview(false);
+      return;
+    }
+    return task.run(
       async () => {
         const body = submitted ?? {
           patient_phone_number: patient.patient_phone_number,
@@ -165,8 +175,8 @@ export function NewPrescription({
               product_id,
               instructions,
               ...(dosage ? { dosage: { ...dosagePayload(dosage), ...(dosage.mode === "structured" ? { catalogue_form: dosage_form } : {}) } } : {}),
-              quantity,
-              refills,
+              quantity: Number(quantity),
+              refills: Number(refills),
             }),
           ),
           ...(correcting ? { reason } : {}),
@@ -199,7 +209,9 @@ export function NewPrescription({
         dirty(false);
       },
     );
+  };
   const reset = () => {
+    medicineTask.invalidate(); setQuery('');
     setCorrecting(null);
     setReason("");
     setPatient(blankPatient());
@@ -252,29 +264,28 @@ export function NewPrescription({
   return (
     <>
       <p className="advisor-subtitle">{t("patientVisit")}</p>
-      <ErrorNotice message={task.error} />
+      <ErrorNotice message={task.error || patientMessage} />
       <form
+        onInvalidCapture={event => { const details = (event.target as HTMLElement).closest('details'); if (details) details.open = true; }}
         onSubmit={(event) => {
           event.preventDefault();
-          setReview(true);
+          const invalidMeals = lines.find(line => line.dosage?.mode === 'structured' && line.dosage.schedule === 'meals' && !(line.dosage.meals as string[] | undefined)?.length);
+          if (invalidMeals) {
+            setPatientMessage(t('validation.chooseMeal'));
+            event.currentTarget.querySelectorAll<HTMLDetailsElement>('.advisor-prescription-line').forEach(details => { details.open = true; });
+            return;
+          }
+          setPatientMessage('');
+          if (!patientLookupBusy && confirmed && canConfirmPatient) setReview(true);
         }}
       >
-        <section className="advisor-panel">
+        <section className="advisor-panel" hidden={confirmed}>
           <header className="advisor-panel-heading">
             <h2>{t("patient")}</h2>
           </header>
-          <div className="advisor-patient-lookup">
-            {field("patient_phone_number", "tel")}
-            <button
-              type="button"
-              disabled={
-                task.busy || !patient.patient_phone_number || !!submitted
-              }
-              onClick={() => void lookup()}
-            >
-              {t("lookup")}
-            </button>
-          </div>
+          <PatientFinder pending={patientPending} phone={patient.patient_phone_number} disabled={!!submitted || task.busy}
+            change={phone => { setPatient({...blankPatient(), patient_phone_number: phone}); setConfirmed(false); setReview(false); setLookupNotice(''); }}
+            select={result => { setPatient(result.found ? result : {...blankPatient(), patient_phone_number: result.patient_phone_number}); setConfirmed(false); setReview(false); setLookupNotice(result.found ? '' : t('manualPatient')); }} />
           {lookupNotice && <p role="status">{lookupNotice}</p>}
           <div className="advisor-form-grid">
             {field("patient_first_name")}
@@ -286,11 +297,12 @@ export function NewPrescription({
               type="checkbox"
               checked={confirmed}
               required
-              disabled={!!submitted}
+              disabled={!!submitted || patientLookupBusy || !canConfirmPatient}
               onChange={(event) => setConfirmed(event.target.checked)}
             />
             {t("confirmPatient")}
           </label>
+          {!canConfirmPatient && patient.patient_phone_number && <p className="advisor-finder-help">{t('validation.patientDetails')}</p>}
         </section>
         {confirmed && (
           <div className="advisor-patient-strip">
@@ -298,28 +310,25 @@ export function NewPrescription({
               {patient.patient_first_name} {patient.patient_last_name}
             </strong>
             <span dir="ltr">{patient.patient_phone_number}</span>
-            <span>{patient.patient_date_of_birth}</span>
+            <span>{patient.patient_date_of_birth}</span><button type="button" disabled={!!submitted} onClick={() => setConfirmed(false)}>{t("editPatient")}</button>
           </div>
         )}
-        <section className="advisor-panel">
-          <header className="advisor-panel-heading">
-            <h2>{t("medicines")}</h2>
+        <section className={`advisor-panel advisor-prescribing-workspace ${lines.length ? "has-lines" : "is-empty"}`}>
+          <div className="advisor-medicine-finder" ref={finder}><header className="advisor-panel-heading">
+            <h2 tabIndex={-1}>{t("medicines")}</h2>
           </header>
+          <button className="advisor-mobile-search-launch" type="button" disabled={!!submitted} onClick={()=>setMedicineResultsOpen(true)}>{t("searchMedicines")} <span aria-hidden="true">⌕</span></button>
           <div className="advisor-search">
             <Input
               label="searchMedicines"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { medicineTask.invalidate(); setMedicines([]); setMedicineTotal(0); setHasSearched(false); setMedicineResultsOpen(true); setQuery(event.target.value); }}
               disabled={!!submitted}
             />
-            <button
-              type="button"
-              disabled={task.busy || !!submitted}
-              onClick={() => void search()}
-            >
-              {t("search")}
-            </button>
+
           </div>
+          <MedicineSearchResults anchor={finder} open={medicineResultsOpen} close={() => setMedicineResultsOpen(false)} query={query} change={value=>{medicineTask.invalidate();setMedicines([]);setMedicineTotal(0);setHasSearched(false);setQuery(value);}}>
+          <ErrorNotice message={medicineTask.error} />{medicineTask.busy && <p role="status">{t("loading")}</p>}
           <div className="advisor-medicine-results">
             {medicines.map((medicine) => (
               <article key={medicine.id}>
@@ -339,7 +348,9 @@ export function NewPrescription({
                     !!submitted ||
                     lines.some((line) => line.product_id === medicine.id)
                   }
-                  onClick={() =>
+                  onClick={() => {
+                    medicineTask.invalidate();setQuery("");setMedicines([]);setMedicineTotal(0);setHasSearched(false);setMedicineResultsOpen(false);
+                    if(matchMedia("(max-width:700px)").matches) requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelector(".advisor-medicine-card:last-child")?.scrollIntoView({block:"start",behavior:"instant"})));
                     setLines((before) => [
                       ...before,
                       {
@@ -350,8 +361,8 @@ export function NewPrescription({
                         quantity: 1,
                         refills: 0,
                       },
-                    ])
-                  }
+                    ]);
+                  }}
                 >
                   {t("add")}
                 </button>
@@ -381,28 +392,20 @@ export function NewPrescription({
               </button>
             </div>
           )}
-          {hasSearched && !medicines.length && (
+          {hasSearched && !medicineTask.busy && !medicines.length && (
             <p className="advisor-empty" role="status">
               {t("noMedicines")}
             </p>
           )}
+          </MedicineSearchResults>
+          </div><div className="advisor-line-editor">
           {!lines.length && (!hasSearched || medicines.length > 0) && (
             <p className="advisor-empty">{t("selectMedicine")}</p>
           )}
           {lines.map((line, index) => (
-            <article
-              className="advisor-prescription-line"
-              key={line.product_id}
-            >
-              <header>
-                <div dir="ltr">
-                  <h3>{line.name_en}</h3>
-                  <small>
-                    {line.strength} · {line.pack_description}
-                  </small>
-                </div>
-                <button
-                  type="button"
+            <article className="advisor-medicine-card" key={line.product_id}>
+              <button className="advisor-remove-medicine"
+                  type="button" aria-label={t("remove")} title={t("remove")}
                   disabled={!!submitted}
                   onClick={() =>
                     setLines((before) =>
@@ -410,28 +413,37 @@ export function NewPrescription({
                     )
                   }
                 >
-                  {t("remove")}
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
                 </button>
-              </header>
+            <details open className="advisor-prescription-line">
+              <summary>
+                <div dir="ltr">
+                  <h3>{line.name_en}<span className="advisor-medicine-strength">{line.strength}</span></h3>
+                  <small>
+                    {line.pack_description}
+                  </small>
+                </div>
+                {!instructionsComplete(line.dosage,line.instructions) && <span className="advisor-incomplete">⚠ {t('instructionsIncomplete')}</span>}
+                <p className="advisor-line-summary">{instructionPreview(line.dosage, line.instructions, line.dose_unit, t)} · {t("quantity")} {line.quantity} · {t("refills")} {line.refills}</p>
+              </summary>
               <DosageEditor value={line.dosage ?? { mode: 'custom' }} unit={line.dose_unit} custom={instructionPreview(line.dosage, line.instructions, line.dose_unit, t)} disabled={!!submitted}
-                change={dosage => setLines(before => before.map((item,position) => position===index ? {...item,dosage} : item))}
+                change={dosage => { setPatientMessage(''); setLines(before => before.map((item,position) => position===index ? {...item,dosage} : item)); }}
                 customChange={instructions => setLines(before => before.map((item,position) => position===index ? {...item,instructions} : item))}/>
               <div className="advisor-form-grid">
                 {(["quantity", "refills"] as const).map((key) => (
-                  <Input
+                  <NumberInput
                     key={key}
                     label={key}
                     required
-                    type="number"
                     min={key === "quantity" ? 1 : 0}
                     max={key === "quantity" ? 10000 : 100}
                     disabled={!!submitted}
                     value={line[key]}
-                    onChange={(event) =>
+                    change={value =>
                       setLines((before) =>
                         before.map((item, position) =>
                           position === index
-                            ? { ...item, [key]: Number(event.target.value) }
+                            ? { ...item, [key]: value }
                             : item,
                         ),
                       )
@@ -439,8 +451,10 @@ export function NewPrescription({
                   />
                 ))}
               </div>
-            </article>
+
+            </details></article>
           ))}
+          </div>
         </section>
         <section className="advisor-panel advisor-issue-footer">
           <Input
@@ -464,7 +478,7 @@ export function NewPrescription({
           )}
           <button
             className="advisor-primary"
-            disabled={!lines.length || !confirmed || task.busy}
+            disabled={!lines.length || !confirmed || patientLookupBusy || task.busy}
           >
             {t("review")}
           </button>
@@ -500,6 +514,7 @@ export function NewPrescription({
           <p>
             {t("expiry")} {expiry}
           </p>
+          <p>{doctor?.first_name} {doctor?.last_name} · {doctor?.clinic_name}</p>
           <ErrorNotice message={task.error} />
           {submitted && <p className="advisor-notice">{t("unsure")}</p>}
           <div className="advisor-actions">

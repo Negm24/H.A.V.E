@@ -12,7 +12,7 @@ import {
   ErrorNotice,
   Input,
   downloadBlob,
-  useOperation,
+  useOperation, useSearchOperation,
 } from "../../components/ui";
 
 export function PrescriptionDetails({
@@ -159,14 +159,15 @@ export function History({
 }) {
   const { t, i18n } = useTranslation("advisor"),
     { authorized } = useAdvisorSession(),
-    task = useOperation();
+    task = useOperation(), searchTask = useSearchOperation();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState(""),
     [start, setStart] = useState(""),
     [end, setEnd] = useState(""),
     [data, setData] = useState<Page<Prescription> | null>(null);
   const search = (page = 1) =>
-    task.run(
+    searchTask.run(
       () =>
         authorized((token) =>
           advisorApi.read<Page<Prescription>>(token, "prescriptions/search/", {
@@ -184,8 +185,10 @@ export function History({
       setData,
     );
   useEffect(() => {
-    void search();
-  }, []);
+    if (start && end && start > end) return;
+    const timer = setTimeout(() => void search(), 300);
+    return () => { clearTimeout(timer); searchTask.invalidate(); };
+  }, [query, status, start, end]);
   return (
     <>
       <section className="advisor-panel">
@@ -199,7 +202,7 @@ export function History({
           <Input
             label="searchRecords"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { searchTask.invalidate(); setQuery(event.target.value); }}
           />
           <label className="advisor-field">
             <span>{t("status")}</span>
@@ -215,6 +218,20 @@ export function History({
               ))}
             </select>
           </label>
+          <button type="button" className="advisor-filter-toggle" aria-expanded={filtersOpen} aria-controls="advisor-history-date-filters" onClick={() => setFiltersOpen(value => !value)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--advisor-surface)"/><circle cx="15" cy="17" r="3" fill="var(--advisor-surface)"/></svg>
+            <span>{t('filters')}</span>{(start || end) && <span className="advisor-filter-indicator" aria-hidden="true"/>}
+            <svg className="advisor-filter-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <button className="advisor-primary" disabled={task.busy}>
+            {t("search")}
+          </button>
+          {!filtersOpen && (start || end) && <p className="advisor-filter-summary">
+            {start && <span>{t('start')}: <bdi>{start}</bdi></span>}
+            {end && <span>{t('end')}: <bdi>{end}</bdi></span>}
+          </p>}
+          <div id="advisor-history-date-filters" className="advisor-filter-tray" data-open={filtersOpen} inert={!filtersOpen}>
+            <div className="advisor-filter-tray-clip"><div className="advisor-date-range">
           <Input
             label="start"
             type="date"
@@ -228,13 +245,12 @@ export function History({
             min={start || undefined}
             onChange={(event) => setEnd(event.target.value)}
           />
-          <button className="advisor-primary" disabled={task.busy}>
-            {t("search")}
-          </button>
+            </div></div>
+          </div>
         </form>
-        <ErrorNotice message={task.error} />
-        {task.busy && <p role="status">{t("loading")}</p>}
-        {data && !data.items.length && !task.busy && (
+        <ErrorNotice message={task.error || searchTask.error} />
+        {searchTask.busy && <p role="status">{t("loading")}</p>}
+        {data && !data.items.length && !searchTask.busy && (
           <p className="advisor-empty">{t("noPrescriptions")}</p>
         )}
         <div className="advisor-history-list">

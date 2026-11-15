@@ -717,3 +717,8 @@ Advisor letterheads use a fixed three-column bilingual PDF header with offline R
 The [registration verification report](../docs/verification/2026-11-09-advisor-registration.md)
 records the four-step bilingual application, private seven-day drafts and document
 review, approved profile/phone edits, completed checks and remaining manual acceptance.
+Hub My prescriptions and idle Kiosk pickup are implemented. See the
+[agreement](../docs/hub-prescriptions-pickup-contract.md) and
+[readiness report](../docs/verification/2026-11-15-hub-prescriptions-pickup.md).
+The pickup reader integration accepts keyboard-wedge QR input with an Enter suffix.
+Codes are displayed on paid Hub orders and require a Collect order confirmation.

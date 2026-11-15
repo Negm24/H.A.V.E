@@ -20,7 +20,7 @@ export function LoginPage() {
     <form className="hub-form" onSubmit={handleSubmit(data => operation.run(() => session.login(data), () => {
       recordFeature('login_success')
       const requested = location.state?.from
-      navigate(typeof requested === 'string' && /^\/(orders|browse|checkout)(\/|\?|$)/.test(requested) ? requested : '/dashboard', { replace: true })
+      navigate(typeof requested === 'string' && /^\/(orders|browse|checkout|prescriptions)(\/|\?|$)/.test(requested) ? requested : '/dashboard', { replace: true })
     }))}>
       <Field label={t('phone')} {...register('phone_number')} type="tel" autoComplete="tel" dir="ltr" error={operation.fields.phone_number || (errors.phone_number && t('validation.required'))} />
       <Field label={t('pin')} {...register('pin')} type="password" inputMode="numeric" autoComplete="current-password" dir="ltr" maxLength={4} error={errors.pin && t('validation.pin')} />

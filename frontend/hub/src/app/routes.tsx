@@ -17,6 +17,7 @@ import { CheckoutPage } from '../features/orders/pages/CheckoutPage'
 import { OrderHistoryPage } from '../features/orders/pages/OrderHistoryPage'
 import { OrderDetailPage } from '../features/orders/pages/OrderDetailPage'
 import { SavedCardsPage } from '../features/payments/pages/SavedCardsPage'
+import { PrescriptionsPage, PrescriptionDetailPage } from '../features/prescriptions/pages/PrescriptionsPage'
 
 function PublicOnly() { const { status } = useSession(); return status === 'authenticated' ? <Navigate to="/dashboard" replace /> : <Outlet /> }
 function CustomerOnly() { const { status } = useSession(), location = useLocation(); return status === 'authenticated' ? <Outlet /> : <Navigate to="/login" state={{ from: location.pathname + location.search }} replace /> }
@@ -27,6 +28,8 @@ export const router = createBrowserRouter([{ element: <HubLayout />, children: [
     { path: 'login', element: <LoginPage /> }, { path: 'signup', element: <SignupPage /> }, { path: 'forgot-pin', element: <RecoveryPage /> },
   ] }] },
   { element: <CustomerOnly />, children: [
+    { path: 'prescriptions', element: <PrescriptionsPage /> },
+    { path: 'prescriptions/:prescriptionId', element: <PrescriptionDetailPage /> },
     { path: 'dashboard', element: <DashboardPage /> }, { path: 'profile', element: <ProfilePage /> }, { path: 'terminal-login', element: <TerminalLoginPage /> },
     { path: 'browse', element: <TerminalsPage /> },
     { element: <CollectionTerminalOnly />, children: [

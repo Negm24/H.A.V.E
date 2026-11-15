@@ -177,6 +177,19 @@ class PrescriptionTests(SessionFixtures, TestCase):
         self.assertEqual(services.revoke(self.doctor_user, issued["id"], values), first)
         self.assertEqual(first["revocation_reason"], "Clinical correction")
 
+    def test_patient_prefix_search_is_bounded_private_and_normalized(self):
+        path = '/api/v1/advisor/patient-search/'
+        for prefix in ['010123', '+2010123', '002010123', '٠١٠١٢٣']:
+            response = self.api.post(path, {'phone_prefix': prefix}, format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.data['items']), 1)
+            self.assertEqual(set(response.data['items'][0]), {
+                'patient_phone_number', 'patient_first_name', 'patient_last_name',
+            })
+        self.assertEqual(self.api.post(path, {'phone_prefix': '010'}, format='json').status_code, 400)
+        self.api.credentials()
+        self.assertEqual(self.api.post(path, {'phone_prefix': '010123'}, format='json').status_code, 401)
+
     def test_api_lookup_only_returns_minimum_patient_identity(self):
         response = self.api.post(
             "/api/v1/advisor/patient-lookup/",

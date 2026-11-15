@@ -42,6 +42,10 @@ def _operate(terminal, mode, raw_token="", *, user=None, qr_proof=None):
     if mode != "end":
         from .maintenance import require_customer_access
         require_customer_access(terminal)
+    if mode == "start":
+        from apps.orders.services.pickup_services import active_pickup
+        if active_pickup(terminal):
+            raise AuthError("A pickup is being confirmed. Please wait.", 409)
     now = time.time()
     new_token = secrets.token_urlsafe(32) if mode in ("start", "login") else None
     update = {}

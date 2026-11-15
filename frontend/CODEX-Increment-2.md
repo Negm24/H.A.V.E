@@ -668,3 +668,8 @@ focus/visibility refreshes use that per-call marker. Initial reads and manual
 refreshes remain journey measurements. Client/server telemetry excludes marked
 GETs and internal CSRF-token reads; mutations always remain eligible. The Kiosk
 proxy forwards only that exact GET marker alongside its unchanged device authority.
+Express pickup — 2026-11-15. The idle attract screen accepts a keyboard-wedge QR
+reader with Enter suffix and exposes explicit code entry. A device-authorized,
+order-scoped prompt asks Collect order or Not now. Optional PIN sign-in prefills the
+phone through an in-memory handoff. Read docs/hub-prescriptions-pickup-contract.md
+before changing this boundary. A pickup pass never authorizes account login.

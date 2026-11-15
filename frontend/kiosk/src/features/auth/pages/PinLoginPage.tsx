@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate } from 'react-router-dom'
@@ -13,9 +13,11 @@ export function PinLoginPage() {
   const { t } = useTranslation('auth')
   const navigate = useNavigate()
   const { controller, state } = useSession()
+  const pickupPhone = controller.getPinPhone().replace(/^\+20/, '0')
+  useEffect(() => {controller.clearPinPhone()},[controller])
   const [field, setField] = useState<'phone' | 'pin'>('phone')
   const { register, handleSubmit, watch, setValue, getValues, trigger, formState: { errors } } = useForm<LoginFields>({
-    resolver: zodResolver(loginSchema), defaultValues: { phone: '', pin: '' },
+    resolver: zodResolver(loginSchema), defaultValues: { phone: pickupPhone, pin: '' },
   })
   const pin = watch('pin')
   const disabled = state.busy || Date.now() < state.retryUntil

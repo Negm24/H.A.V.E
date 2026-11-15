@@ -14,16 +14,24 @@ import {
   useOperation,
 } from "../../components/ui";
 
-export function Letterhead() {
+export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
   const { t } = useTranslation("advisor"),
     { authorized } = useAdvisorSession(),
     task = useOperation();
+  const [profileDirty, setProfileDirty] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const [data, setData] = useState<LetterheadData | null>(null),
     [alignment, setAlignment] = useState("center"),
     [contact, setContact] = useState(""),
     [notice, setNotice] = useState(""),
     file = useRef<HTMLInputElement>(null);
+  const hasEdits = profileDirty || !!data && (alignment !== data.alignment || contact !== data.contact_line);
+  useEffect(() => { dirty(hasEdits); }, [hasEdits, dirty]);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (hasEdits) event.preventDefault(); };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasEdits]);
   const adopt = (value: LetterheadData) => {
     setData(value);
     setAlignment(value.alignment);
@@ -53,7 +61,7 @@ export function Letterhead() {
   return (
     <>
       <p className="advisor-subtitle">{t("letterheadDescription")}</p>
-      <DoctorProfile saved={() => { void task.run(() => authorized(token => advisorApi.read<LetterheadData>(token, "letterhead/"), true), adopt); }} />
+      <DoctorProfile dirty={setProfileDirty} saved={() => { void task.run(() => authorized(token => advisorApi.read<LetterheadData>(token, "letterhead/"), true), setData); }} />
       <ErrorNotice message={task.error} />
       {notice && (
         <p className="advisor-success" role="status">
@@ -62,7 +70,7 @@ export function Letterhead() {
       )}
       {!data && task.busy && <p role="status">{t("loading")}</p>}
       {data && (
-        <div className="advisor-letterhead-grid">
+        <div className="advisor-letterhead-grid"><a className="advisor-preview-jump" href="#advisor-paper-preview">{t("previewJump")}</a>
           <section className="advisor-panel">
             <form
               onSubmit={(event) => {
@@ -121,10 +129,7 @@ export function Letterhead() {
               </div>
             </form>
             <div className="advisor-logo-upload">
-              <h3>{t("logo")}</h3>
-              {data.has_logo && (
-                <p className="advisor-success">{t("logoPresent")}</p>
-              )}
+              <div className="advisor-logo-heading"><h3>{t('logo')}</h3>{data.has_logo && <span className="advisor-saved-inline" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>{t('savedShort')}</span>}</div>
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -143,7 +148,7 @@ export function Letterhead() {
                         ),
                       ),
                     (result) => {
-                      adopt(result);
+                      setData(result);
                       if (file.current) file.current.value = "";
                       setNotice(t("saved"));
                     },
@@ -163,7 +168,7 @@ export function Letterhead() {
               </form>
             </div>
           </section>
-          <aside className="advisor-letterhead-sample" aria-hidden="true">
+          <aside id="advisor-paper-preview" className="advisor-letterhead-sample" aria-hidden="true">
             <div className="advisor-platform-brand"><img src={platformLogo} alt="" /></div>
             <div
               className="advisor-letterhead-sample-header"

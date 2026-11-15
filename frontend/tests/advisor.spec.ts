@@ -160,7 +160,9 @@ async function fixture(context: BrowserContext, authenticated = true) {
     } else if (path.endsWith('/doctors/profile/phone/verify/')) {
       state.authenticated = false;
       response = { detail: 'Phone updated. Sign in again.' };
-    } else if (path.endsWith("/patient-lookup/"))
+    } else if (path.endsWith("/patient-search/"))
+      response = { items: [{patient_phone_number:original.patient_phone_number,patient_first_name:original.patient_first_name,patient_last_name:original.patient_last_name}] };
+    else if (path.endsWith("/patient-lookup/"))
       response = {
         found: true,
         patient_phone_number: original.patient_phone_number,
@@ -247,18 +249,24 @@ async function open(page: Page) {
     page.getByRole("heading", { name: "New prescription", exact: true }),
   ).toBeVisible();
 }
+async function openWorkspaceControls(page: Page) {
+ const toggle=page.locator('.advisor-mobile-account');
+ if(await toggle.isVisible() && await toggle.getAttribute('aria-expanded')==='false') await toggle.click();
+}
 async function prescription(page: Page) {
   await page
     .getByLabel("Patient phone number", { exact: true })
     .fill("01000000902");
-  await page.getByRole("button", { name: "Find patient", exact: true }).click();
+  await page.getByRole("option").first().click();
   await expect(
     page.getByLabel("Patient first name", { exact: true }),
   ).toHaveValue("Example");
   await page
     .getByRole("checkbox", { name: /confirmed the intended patient/ })
     .check();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const launcher=page.locator(".advisor-mobile-search-launch");
+  if(await launcher.isVisible())await launcher.click();
+  await page.locator(".advisor-search input:visible, .advisor-medicine-search-screen[open] input").fill("Example");
   await page
     .locator(".advisor-medicine-results article")
     .first()
@@ -309,6 +317,7 @@ test("pending/rejected applications and authenticator enrollment reach fresh MFA
     .fill("Fictional password 901!");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("FICTIONAL-SETUP-SECRET")).toBeVisible();
+  await expect(page.locator(".advisor-authenticator-qr svg")).toBeVisible();
   await page.getByLabel("Verification code", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(
@@ -424,6 +433,7 @@ test("history date boundaries, corrected replacement and revocation use existing
   await page
     .getByRole("button", { name: "My prescriptions", exact: true })
     .click();
+  await page.getByRole("button", {name:"Filters",exact:true}).click();
   await page.getByLabel("From date", { exact: true }).fill("2027-06-01");
   await page.getByLabel("To date", { exact: true }).fill("2027-06-01");
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -521,7 +531,7 @@ test("letterhead changes use returned revisions for logo and provide a PDF previ
     });
   await page.getByRole("button", { name: "Upload logo", exact: true }).click();
   await expect(
-    page.getByText("Clinic logo saved", { exact: true }),
+    page.locator('.advisor-logo-heading').getByText("Saved", { exact: true }),
   ).toBeVisible();
   expect(
     calls.find((call) => call.path.endsWith("/letterhead/logo/"))!.raw,
@@ -556,7 +566,7 @@ test("logout discards a late patient lookup and private data does not return aft
   await page
     .getByLabel("Patient phone number", { exact: true })
     .fill("01000000902");
-  await page.getByRole("button", { name: "Find patient", exact: true }).click();
+  await page.getByRole("option").first().click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(
@@ -609,6 +619,7 @@ test("desktop and phone RTL workspace keep forms and dialogs within the viewport
     await page.screenshot({ path: "test-results/advisor-desktop-review.png" });
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.setViewportSize({ width: 375, height: 850 });
+  await openWorkspaceControls(page);
   await page.getByRole("button", { name: "العربية", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   expect(
@@ -647,6 +658,7 @@ test('structured instructions use catalogue units, schedules and explicit omissi
   if (process.env.E2E_VISUAL === 'true') {
     await page.screenshot({ path: 'test-results/advisor-dosage-desktop.png', fullPage: true });
     await page.setViewportSize({ width:375, height:850 });
+    await openWorkspaceControls(page);
     await page.getByRole('button', { name:'العربية', exact:true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+2)).toBe(true);
     await page.screenshot({ path:'test-results/advisor-dosage-phone.png',fullPage:true });
@@ -669,7 +681,7 @@ test('liquid dose controls step by 0.1 mL while allowing manual fractional entry
   await fixture(context);
   await context.route('**/api/v1/advisor/medicines/search/', route => route.fulfill({ json:{ items:[{...medicines[0],dosage_form:'Oral suspension',dose_unit:'mL'}],total:1,page:1,page_size:8 } }));
   await open(page);
-  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await page.getByLabel('Search medicine name or strength',{exact:true}).fill('Example');
   await page.getByRole('button',{name:'Add',exact:true}).click();
   const amount=page.getByLabel('Amount per dose',{exact:true});
   await amount.fill('1');
@@ -679,4 +691,445 @@ test('liquid dose controls step by 0.1 mL while allowing manual fractional entry
   await amount.press('ArrowUp');
   await expect(amount).toHaveValue('0.35');
   expect(await amount.evaluate((input:HTMLInputElement)=>input.validity.valid)).toBe(true);
+});
+
+test('live medicine search ignores old responses and clearing preserves selected lines', async ({context,page}) => {
+  await fixture(context);
+  let release: (() => void) | undefined;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await context.route('**/api/v1/advisor/medicines/search/', async route => {
+    const query = route.request().postDataJSON().query;
+    if(query==='older') await waiting;
+    await route.fulfill({json:{items:[{...medicines[0],name_en:query==='older'?'Old result':'Current result'}],total:1,page:1,page_size:8}});
+  });
+  await open(page);
+  const search=page.getByLabel('Search medicine name or strength',{exact:true});
+  await search.fill('older');
+  await page.waitForRequest(r=>r.url().includes('medicines/search/')&&r.postDataJSON().query==='older');
+  await search.fill('current');
+  await expect(page.locator('.advisor-medicine-results')).toContainText('Current result');
+  release!();
+  await expect(page.locator('.advisor-medicine-results')).not.toContainText('Old result');
+  await page.locator('.advisor-medicine-results').getByRole('button',{name:'Add',exact:true}).click();
+  await search.clear();
+  await expect(page.locator('.advisor-prescription-line')).toContainText('Current result');
+  await expect(page.locator('.advisor-medicine-results article')).toHaveCount(0);
+});
+
+test('appearance follows system, persists a manual choice and preserves prescription entries', async ({context,page}) => {
+  await fixture(context);
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await open(page);
+  await expect(page.locator('html')).toHaveAttribute('data-advisor-theme','dark');
+  await page.getByLabel('Patient phone number',{exact:true}).fill('01000000902');
+  await page.getByRole('option').first().click();
+  await expect(page.getByLabel('Patient first name',{exact:true})).toHaveValue('Example');
+  await openWorkspaceControls(page);
+  await page.getByRole('radio',{name:'Light',exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-advisor-theme','light');
+  await expect(page.getByLabel('Patient first name',{exact:true})).toHaveValue('Example');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-advisor-theme','light');
+  for(const width of [1440,820,390]) for(const theme of ['light','dark']) {
+    await page.setViewportSize({width,height:950});
+    await openWorkspaceControls(page);
+    await page.getByRole('radio',{name:theme==='light'?'Light':'Dark',exact:true}).click();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+    await page.screenshot({path:`test-results/advisor-modern-${theme}-${width}.png`,fullPage:true});
+  }
+});
+
+test('redesign review set covers two-line editing, history and letterhead in both themes', async ({context,page}) => {
+ await fixture(context); await page.setViewportSize({width:1440,height:1000}); await open(page);
+ await prescription(page); await page.getByRole('button',{name:'Back',exact:true}).click();
+ await page.getByLabel('Search medicine name or strength',{exact:true}).fill('Example');
+ await page.locator('.advisor-medicine-results article').nth(1).getByRole('button',{name:'Add',exact:true}).click();
+ for(const theme of ['light','dark']) {
+   await openWorkspaceControls(page);
+   await page.getByRole('radio',{name:theme==='light'?'Light':'Dark',exact:true}).click();
+   await page.screenshot({path:`test-results/advisor-modern-editor-${theme}.png`,fullPage:true});
+ }
+ page.on('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'My prescriptions',exact:true}).click();
+ await expect(page.locator('.advisor-history-row').first()).toBeVisible();
+ await page.screenshot({path:'test-results/advisor-modern-history.png',fullPage:true});
+ await page.getByRole('button',{name:'Clinic letterhead',exact:true}).click();
+ await expect(page.locator('.advisor-letterhead-sample')).toBeVisible();
+ await page.screenshot({path:'test-results/advisor-modern-letterhead.png',fullPage:true});
+});
+
+test('patient prefix suggestions require selection, accept digits only and clear the old identity', async ({context,page}) => {
+  await fixture(context);
+  await context.route('**/api/v1/advisor/patient-search/', route => route.fulfill({json:{items:[
+    {patient_phone_number:'+201203288877',patient_first_name:'First',patient_last_name:'Patient'},
+    {patient_phone_number:original.patient_phone_number,patient_first_name:'Example',patient_last_name:'Patient'}
+  ]}}));
+  await open(page);
+  const phone=page.getByRole('combobox',{name:'Patient phone number'});
+  await phone.fill('abc٠١٢٠٣٢');
+  await expect(phone).toHaveValue('012032');
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await expect(page.getByLabel('Patient first name',{exact:true})).toHaveValue('');
+  await phone.press('ArrowDown'); await phone.press('ArrowDown'); await phone.press('Enter');
+  await expect(page.getByLabel('Patient first name',{exact:true})).toHaveValue('Example');
+  await phone.fill('012033');
+  await expect(page.getByLabel('Patient first name',{exact:true})).toHaveValue('');
+  await expect(page.getByRole('checkbox',{name:/confirmed the intended patient/})).not.toBeChecked();
+  await expect(page.getByRole('button',{name:'Find patient',exact:true})).toHaveCount(0);
+});
+
+test('medicine results occupy a fixed grid and profile identity is readable in dark mode', async ({context,page}) => {
+  await fixture(context);
+  await page.setViewportSize({width:1600,height:1000}); await open(page);
+  const results=page.locator('.advisor-medicine-results');
+  const before=(await results.boundingBox())!.height;
+  await page.getByLabel('Search medicine name or strength',{exact:true}).fill('Example');
+  await expect(results.locator('article')).toHaveCount(2);
+  const after=(await results.boundingBox())!.height;
+  expect(Math.abs(after-before)).toBeLessThan(2);
+  const cards=await results.locator('article').all();
+  expect((await cards[0]!.boundingBox())!.y).toBe((await cards[1]!.boundingBox())!.y);
+  await openWorkspaceControls(page);
+  await page.getByRole('radio',{name:'Dark',exact:true}).click();
+  await page.screenshot({path:'test-results/advisor-premium-results.png',fullPage:true});
+  page.on('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Clinic letterhead',exact:true}).click();
+  await page.locator('.advisor-profile > summary').click();
+  const identity=page.locator('.advisor-profile-identity');
+  await expect(identity).toContainText('Fictional Doctor');
+  const colors=await identity.evaluate(el=>({foreground:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));
+  expect(colors.foreground).not.toBe(colors.background);
+  await page.screenshot({path:'test-results/advisor-premium-profile-dark.png',fullPage:true});
+});
+
+
+test('patient confirmation requires a selected patient or complete valid manual details', async ({context,page}) => {
+  await fixture(context); await open(page);
+  const confirmation=page.getByRole('checkbox',{name:/confirmed the intended patient/});
+  const phone=page.getByRole('combobox',{name:'Patient phone number'});
+  await expect(confirmation).toBeDisabled();
+  await phone.fill('01000000902');
+  await expect(confirmation).toBeDisabled();
+  await page.getByRole('option').first().click();
+  await expect(confirmation).toBeEnabled();
+  await phone.fill('012032');
+  await expect(confirmation).toBeDisabled();
+  await page.getByLabel('Patient first name',{exact:true}).fill('Manual');
+  await page.getByLabel('Patient last name',{exact:true}).fill('Patient');
+  await page.getByLabel('Date of birth',{exact:true}).fill('1990-01-01');
+  await expect(confirmation).toBeDisabled();
+  await phone.fill('01203288877');
+  await page.getByLabel('Patient first name',{exact:true}).fill('Manual');
+  await page.getByLabel('Patient last name',{exact:true}).fill('Patient');
+  await page.getByLabel('Date of birth',{exact:true}).fill('1990-01-01');
+  await expect(confirmation).toBeEnabled();
+  await page.getByLabel('Date of birth',{exact:true}).fill('2099-01-01');
+  await expect(confirmation).toBeDisabled();
+});
+
+test('instruction preview uses dark surfaces with readable text in English and Arabic', async ({context,page}) => {
+  await fixture(context); await open(page); await prescription(page);
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.getByLabel('Instruction format',{exact:true}).selectOption('structured');
+  await page.getByLabel('Amount per dose',{exact:true}).fill('2');
+  await page.getByLabel('Schedule',{exact:true}).selectOption('meals');
+  await page.getByRole('checkbox',{name:'Lunch',exact:true}).check();
+  await page.getByLabel('Food instructions',{exact:true}).selectOption('after');
+  await page.getByLabel('Treatment duration',{exact:true}).selectOption('ongoing');
+  await openWorkspaceControls(page);
+  await page.getByRole('radio',{name:'Dark',exact:true}).click();
+  for(const language of ['en','ar']) {
+    if(language==='ar') { await openWorkspaceControls(page); await page.getByRole('button',{name:'العربية',exact:true}).click(); }
+    const colors=await page.locator('.advisor-instruction-preview').evaluate(element=>{
+      const luminance=(value:string)=>{
+        const channels=value.match(/[\d.]+/g)!.slice(0,3).map(Number).map(c=>{const n=c/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;});
+        return .2126*channels[0]!+.7152*channels[1]!+.0722*channels[2]!;
+      };
+      const style=getComputedStyle(element),foreground=luminance(style.color),background=luminance(style.backgroundColor);
+      return {background,ratio:(Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05)};
+    });
+    expect(colors.background).toBeLessThan(.15); expect(colors.ratio).toBeGreaterThanOrEqual(4.5);
+    await page.screenshot({path:`test-results/advisor-instruction-dark-${language}.png`,fullPage:true});
+  }
+});
+
+test('medicine result boundaries allow page scrolling and paper stays white in dark mode', async ({context,page}) => {
+  await fixture(context); await page.setViewportSize({width:1440,height:800}); await open(page);
+  await page.getByLabel('Search medicine name or strength',{exact:true}).fill('Example');
+  const results=page.locator('.advisor-medicine-results');
+  await expect(results.locator('article')).toHaveCount(2);
+  await results.scrollIntoViewIfNeeded(); await results.hover();
+  await results.evaluate(element=>{element.scrollTop=0;});
+  const before=await page.evaluate(()=>scrollY);
+  expect(before).toBeGreaterThan(0);
+  await page.mouse.wheel(0,-350);
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(before);
+  await openWorkspaceControls(page);
+  await page.getByRole('radio',{name:'Dark',exact:true}).click();
+  page.on('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Clinic letterhead',exact:true}).click();
+  const paper=page.locator('.advisor-letterhead-sample');
+  await expect(paper).toBeVisible();
+  const colors=await paper.evaluate(element=>({background:getComputedStyle(element).backgroundColor,text:getComputedStyle(element).color}));
+  expect(colors).toEqual({background:'rgb(255, 255, 255)',text:'rgb(41, 43, 49)'});
+});
+
+test('pending patient selection blocks confirmation until the selected identity arrives',async({context,page})=>{
+ await fixture(context);
+ let release!:()=>void; const waiting=new Promise<void>(resolve=>{release=resolve;});
+ await context.route('**/api/v1/advisor/patient-lookup/',async route=>{await waiting;await route.fulfill({json:{found:true,...original}});});
+ await open(page);
+ await page.getByRole('combobox',{name:'Patient phone number'}).fill('01000000902');
+ await page.getByLabel('Patient first name',{exact:true}).fill('Manual');
+ await page.getByLabel('Patient last name',{exact:true}).fill('Patient');
+ await page.getByLabel('Date of birth',{exact:true}).fill('1990-01-01');
+ await page.getByRole('option').first().click();
+ const confirmation=page.getByRole('checkbox',{name:/confirmed the intended patient/});
+ await expect(confirmation).toBeDisabled();
+ release();
+ await expect(page.getByLabel('Patient first name',{exact:true})).toHaveValue('Example');
+ await expect(confirmation).toBeEnabled(); await expect(confirmation).not.toBeChecked();
+});
+
+test('letterhead protects unsaved edits and retains them through logo upload',async({context,page})=>{
+ const {state}=await fixture(context);await open(page);
+ await page.getByRole('button',{name:'Clinic letterhead',exact:true}).click();
+ const contact=page.getByLabel('Optional clinic contact line',{exact:true});
+ await contact.fill('Unsaved clinic contact');
+ await page.locator('input[type=file]').setInputFiles({name:'logo.png',mimeType:'image/png',buffer:state.logoImage});
+ await page.getByRole('button',{name:'Upload logo',exact:true}).click();
+ await expect(contact).toHaveValue('Unsaved clinic contact');
+ let prompted=false;
+ page.once('dialog',async dialog=>{prompted=true;await dialog.dismiss();});
+ await page.getByRole('button',{name:'My prescriptions',exact:true}).click();
+ expect(prompted).toBe(true);
+ await expect(contact).toHaveValue('Unsaved clinic contact');
+});
+
+test('meal instructions require a meal before review and contextual help works on hover, focus and tap',async({context,page})=>{
+ await fixture(context);await open(page);await prescription(page);
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ const help=page.getByRole('button',{name:'About Permitted refills',exact:true});
+ await help.hover(); await expect(page.getByRole('tooltip')).toContainText('Additional supplies');
+ await help.press('Escape');await expect(page.getByRole('tooltip')).toHaveCount(0);
+ await page.getByLabel('Authorized packs',{exact:true}).focus();
+ await help.focus();await expect(page.getByRole('tooltip')).toBeVisible();
+ await help.press('Escape');
+ await page.setViewportSize({width:390,height:850});await help.click();
+ await expect(page.getByRole('tooltip')).toBeVisible();
+ const box=await page.getByRole('tooltip').boundingBox();expect(box!.x+box!.width).toBeLessThanOrEqual(390);
+ await help.press('Escape');
+ await page.getByLabel('Instruction format',{exact:true}).selectOption('structured');
+ await page.getByLabel('Amount per dose',{exact:true}).fill('1');
+ await page.getByLabel('Schedule',{exact:true}).selectOption('meals');
+ await page.getByLabel('Food instructions',{exact:true}).selectOption('after');
+ await page.getByLabel('Treatment duration',{exact:true}).selectOption('days');
+ await page.getByLabel('Treatment length',{exact:true}).fill('3');
+ await page.getByRole('button',{name:'Review prescription',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.getByRole('alert')).toContainText('Select at least one meal');
+});
+
+test('premium help fits its full explanation without scrollbars in both themes and languages',async({context,page})=>{
+ test.setTimeout(60000);
+ await fixture(context);await open(page);await prescription(page);
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ for(const language of ['en','ar']) {
+   if(language==='ar'){await openWorkspaceControls(page);await page.getByRole('button',{name:'العربية',exact:true}).click(); }
+   for(const theme of ['light','dark']) {
+     await openWorkspaceControls(page);
+     await page.getByRole('radio',{name:language==='en'?(theme==='light'?'Light':'Dark'):(theme==='light'?'فاتح':'داكن'),exact:true}).click();
+     for(const width of [1440,390,320]) {
+       await page.setViewportSize({width,height:width===320?568:900});
+       const help=page.locator('.advisor-prescription-line > .advisor-form-grid .advisor-info-help button').last();
+       await help.click();
+       const popup=page.getByRole('tooltip');await expect(popup).toBeVisible();
+       await expect(popup).toHaveAttribute("data-closing","false");
+       const metrics=await popup.evaluate(el=>({scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflow:getComputedStyle(el).overflowY,textBottom:el.querySelector("p")!.getBoundingClientRect().bottom,box:el.getBoundingClientRect().toJSON()}));
+       expect(metrics.overflow).toBe("visible");
+       expect(metrics.textBottom).toBeLessThanOrEqual(metrics.box.bottom);
+       expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth+1);
+       expect(metrics.box.x).toBeGreaterThanOrEqual(0);expect(metrics.box.right).toBeLessThanOrEqual(width);
+       expect(metrics.box.y).toBeGreaterThanOrEqual(0);expect(metrics.box.bottom).toBeLessThanOrEqual(width===320?568:900);
+       await popup.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{}))));
+       if(width===390||width===1440)await page.screenshot({path:`test-results/advisor-help-premium-${language}-${theme}-${width}.png`,fullPage:true});
+       await help.press('Escape');await expect(popup).toHaveCount(0);
+     }
+   }
+ }
+});
+
+test('mobile navigation has a compact header, bottom destinations and preserves inputs through account controls',async({context,page})=>{
+ await fixture(context); await page.setViewportSize({width:390,height:850});await open(page);
+ const nav=page.getByRole('navigation',{name:'Doctor workspace'});
+ await expect(page.locator('.advisor-topbar')).toBeHidden();
+ const header=await page.locator('.advisor-sidebar').boundingBox();expect(header!.height).toBeLessThan(90);
+ const navBox=await nav.boundingBox();expect(navBox!.y+navBox!.height).toBeLessThanOrEqual(850);
+ await page.getByRole('button',{name:'My prescriptions',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'My prescriptions',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'New prescription',exact:true}).click();
+ const phone=page.locator('.advisor-patient-finder input');await phone.fill('012032');
+ await openWorkspaceControls(page);
+ await expect(page.locator('.advisor-topbar')).toBeVisible();
+ await page.getByRole('radio',{name:'Dark',exact:true}).click();
+ await page.getByRole('button',{name:'العربية',exact:true}).click();
+ await expect(phone).toHaveValue('012032');
+ await page.locator('.advisor-mobile-close').click();await expect(page.locator('.advisor-topbar')).toBeHidden();
+ const suggestionsClose=page.locator('.advisor-popover-heading button');
+ if(await suggestionsClose.isVisible()) await suggestionsClose.click();
+ await page.screenshot({path:'test-results/advisor-mobile-navigation-ar.png'});
+ await page.setViewportSize({width:320,height:568});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await openWorkspaceControls(page);await page.keyboard.press('Escape');
+ await expect(page.locator('.advisor-mobile-account')).toBeFocused();
+});
+
+test('reduced motion suppresses Advisor navigation and appearance animations',async({context,page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});await fixture(context);await open(page);
+ await page.getByRole('button',{name:'My prescriptions',exact:true}).click();
+ await page.getByRole('radio',{name:'Dark',exact:true}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-advisor-theme','dark');
+ expect(await page.evaluate(()=>document.getAnimations().filter(animation=>animation.playState==='running').length)).toBe(0);
+});
+
+test('numeric editors allow clearing zero and consistently step dose, packs, refills and duration',async({context,page})=>{
+ const {state}=await fixture(context);await open(page);await prescription(page);
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ const refills=page.getByLabel('Permitted refills',{exact:true});
+ await expect(refills).toHaveValue('0');await refills.fill('');await expect(refills).toHaveValue('');
+ await refills.pressSequentially('2');await expect(refills).toHaveValue('2');
+ await page.getByRole('button',{name:'Increase Permitted refills',exact:true}).click();await expect(refills).toHaveValue('3');
+ await page.getByRole('button',{name:'Decrease Authorized packs',exact:true}).click();await expect(page.getByLabel('Authorized packs',{exact:true})).toHaveValue('1');
+ await page.getByLabel('Instruction format',{exact:true}).selectOption('structured');
+ const amount=page.getByLabel('Amount per dose',{exact:true});await amount.fill('1');
+ await page.getByRole('button',{name:'Increase dose',exact:true}).click();await expect(amount).toHaveValue('2');
+ await amount.press('ArrowDown');await expect(amount).toHaveValue('1');
+ await page.getByLabel('Schedule',{exact:true}).selectOption('daily');
+ const daily=page.getByLabel('Doses per day',{exact:true});await daily.fill('');await expect(daily).toHaveValue('');
+ await page.getByRole('button',{name:'Increase Doses per day',exact:true}).click();await expect(daily).toHaveValue('1');
+ await page.getByLabel('Treatment duration',{exact:true}).selectOption('days');
+ await page.getByRole('button',{name:'Increase Treatment length',exact:true}).click();
+ await expect(page.getByLabel('Treatment length',{exact:true})).toHaveValue('1');
+ await openWorkspaceControls(page);await page.getByRole('radio',{name:'Dark',exact:true}).click();
+ if(await page.locator('.advisor-mobile-close').isVisible())await page.locator('.advisor-mobile-close').click();
+ await page.screenshot({path:'test-results/advisor-number-controls-dark.png',fullPage:true});
+ await page.getByRole('button',{name:'Review prescription',exact:true}).click();
+ await page.getByRole('button',{name:'Issue prescription',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Prescription issued',exact:true})).toBeVisible();
+ const lines=state.issues[0]!.lines as {quantity:number;refills:number}[];
+ expect(lines[0]!.quantity).toBe(1);expect(lines[0]!.refills).toBe(3);
+});
+
+test('responsive filters, native dates and account close control stay within their surfaces',async({context,page})=>{
+ await fixture(context);await page.setViewportSize({width:1440,height:900});await open(page);
+ await page.getByRole('button',{name:'My prescriptions',exact:true}).click();
+ const toggle=page.getByRole('button',{name:'Filters',exact:true});
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await expect(page.getByLabel('From date',{exact:true})).toBeHidden();
+ await toggle.click();await page.getByLabel('From date',{exact:true}).fill('2026-11-01');
+ await toggle.click();await expect(page.locator('.advisor-filter-summary')).toContainText('2026-11-01');
+ await toggle.click();await expect(page.getByLabel('From date',{exact:true})).toHaveValue('2026-11-01');
+ for(const width of [1440,768,390,320]){
+  await page.setViewportSize({width,height:900});
+  await page.locator('.advisor-filter-tray').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
+  const dates=await page.locator('.advisor-date-range input').evaluateAll(inputs=>inputs.map(input=>({field:input.parentElement!.getBoundingClientRect().toJSON(),box:input.getBoundingClientRect().toJSON()})));
+  for(const date of dates){expect(date.box.right).toBeLessThanOrEqual(date.field.right+1);expect(date.box.left).toBeGreaterThanOrEqual(date.field.left-1);}
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  if(width<=390)expect(dates[1]!.box.top).toBeGreaterThan(dates[0]!.box.bottom);
+  if(width===390||width===1440)await page.screenshot({path:`test-results/advisor-aligned-history-${width}.png`,fullPage:true});
+ }
+ await openWorkspaceControls(page);
+ const panel=await page.locator('.advisor-topbar').boundingBox();const close=await page.locator('.advisor-mobile-close').boundingBox();
+ expect(close!.x+close!.width).toBeLessThanOrEqual(panel!.x+panel!.width-8);expect(close!.y).toBeGreaterThanOrEqual(panel!.y+8);
+ const icon=await page.locator('.advisor-mobile-close svg').boundingBox();
+ expect(Math.abs(icon!.x+icon!.width/2-(close!.x+close!.width/2))).toBeLessThan(1);
+ expect(Math.abs(icon!.y+icon!.height/2-(close!.y+close!.height/2))).toBeLessThan(1);
+ await page.screenshot({path:'test-results/advisor-account-centered.png'});
+ await expect(page.locator('.advisor-language-flag')).toHaveAttribute('data-country','EG');
+});
+
+test('mobile authentication secondary actions have readable internal padding',async({context,page})=>{
+ await fixture(context,false);await page.setViewportSize({width:390,height:844});await page.goto(origin);
+ for(const label of ['Apply as a doctor','Recover password']){
+  const button=page.getByRole('button',{name:label,exact:true});await expect(button).toBeVisible();
+  const padding=await button.evaluate(el=>({start:parseFloat(getComputedStyle(el).paddingInlineStart),end:parseFloat(getComputedStyle(el).paddingInlineEnd),height:el.getBoundingClientRect().height}));
+  expect(padding.start).toBeGreaterThanOrEqual(14);expect(padding.end).toBeGreaterThanOrEqual(14);expect(padding.height).toBeGreaterThanOrEqual(44);
+ }
+ await page.screenshot({path:'test-results/advisor-auth-padding-mobile.png',fullPage:true});
+});
+
+
+test('duration uses one joined control and incomplete instructions carry a warning',async({context,page})=>{
+ await fixture(context);await open(page);await prescription(page);await page.getByRole('button',{name:'Back',exact:true}).click();
+ await page.getByLabel('Instruction format',{exact:true}).selectOption('structured');
+ await expect(page.locator('.advisor-incomplete')).toBeHidden();
+ await page.getByLabel('Amount per dose',{exact:true}).fill('1');
+ await page.getByLabel('Schedule',{exact:true}).selectOption('daily');
+ await page.getByLabel('Doses per day',{exact:true}).fill('2');
+ await page.getByLabel('Treatment duration',{exact:true}).selectOption('weeks');
+ await page.getByLabel('Treatment length',{exact:true}).fill('3');
+ await expect(page.locator('.advisor-incomplete')).toHaveCount(0);
+ await expect(page.locator('.advisor-duration-control')).toContainText('Weeks');
+ await expect(page.locator('summary button')).toHaveCount(0);
+ await page.locator('.advisor-prescription-line > summary').click();
+ await expect(page.locator('.advisor-line-summary')).toBeVisible();
+ await page.locator('.advisor-prescription-line > summary').click();
+ await expect(page.locator('.advisor-medicine-card').getByRole('button',{name:'Remove',exact:true})).toBeVisible();
+ await page.getByLabel('Treatment length',{exact:true}).fill('');
+ await expect(page.locator('.advisor-incomplete')).toBeHidden();
+ await page.locator('.advisor-prescription-line > summary').click();
+ await expect(page.locator('.advisor-incomplete')).toBeVisible();
+ await expect(page.locator('.advisor-medicine-card > .advisor-remove-medicine')).toBeVisible();
+ await page.locator('.advisor-prescription-line > summary').click();
+ await page.getByLabel('Treatment length',{exact:true}).fill('2');
+ await page.getByRole('radio',{name:'Dark',exact:true}).click();
+ const colors=await page.locator('.advisor-duration-control option').first().evaluate(el=>({bg:getComputedStyle(el).backgroundColor,ink:getComputedStyle(el).color}));
+ expect(colors.bg).not.toBe('rgb(255, 255, 255)');expect(colors.bg).not.toBe(colors.ink);
+ const count=await page.locator('.advisor-duration-control .advisor-number-control').boundingBox();const unit=await page.locator('.advisor-duration-control select').boundingBox();
+ expect(count!.width).toBeLessThan(unit!.width);
+ await page.screenshot({path:'test-results/advisor-duration-red-remove.png',fullPage:true});
+ await page.locator('.advisor-medicine-card > .advisor-remove-medicine').click();await expect(page.locator('.advisor-medicine-card')).toHaveCount(0);
+});
+
+test('desktop medicine finder stretches with the prescription editor',async({context,page})=>{
+ await fixture(context);await page.setViewportSize({width:1440,height:900});await open(page);await prescription(page);
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ const finder=await page.locator('.advisor-medicine-finder').boundingBox();
+ const editor=await page.locator('.advisor-line-editor').boundingBox();
+ expect(Math.abs(finder!.height-editor!.height)).toBeLessThan(2);
+ expect(await page.locator('.advisor-medicine-results').evaluate(el=>getComputedStyle(el).overflowY)).toBe('auto');
+});
+
+
+test('mobile search screen preserves the prescription, clears selection and handles empty versus no matches',async({context,page})=>{
+ await fixture(context);await page.setViewportSize({width:390,height:844});await open(page);
+ const phone=page.getByLabel('Patient phone number',{exact:true});await phone.fill('012032');
+ await page.locator('.advisor-mobile-search-launch').click();
+ const screen=page.getByRole('dialog',{name:'Add medicine',exact:true});
+ const input=screen.getByLabel('Search medicine name or strength',{exact:true});
+ await expect(input).toBeFocused();await expect(screen).toContainText('Search by medicine name or strength.');
+ await input.fill('Example');await expect(screen.locator('article')).toHaveCount(2);
+ await screen.getByRole('button',{name:'Back',exact:true}).click();await expect(screen).not.toBeVisible();
+ await expect(phone).toHaveValue('012032');
+ await page.locator('.advisor-mobile-search-launch').click();await expect(input).toHaveValue('Example');
+ await screen.getByRole('button',{name:'Add',exact:true}).first().click();await expect(screen).not.toBeVisible();
+ await expect(page.locator('.advisor-medicine-card')).toHaveCount(1);
+ await page.locator('.advisor-mobile-search-launch').click();await expect(input).toHaveValue('');
+ await context.route('**/api/v1/advisor/medicines/search/',route=>route.fulfill({json:{items:[],total:0,page:1,page_size:8}}));
+ await input.fill('Missing');await expect(screen).toContainText('No eligible medicines found');
+ await screen.getByRole('button',{name:'Clear search',exact:true}).click();await expect(screen).toContainText('Search by medicine name or strength.');
+ await expect(screen).not.toContainText('No eligible medicines found');
+ await page.keyboard.press('Escape');await expect(screen).not.toBeVisible();
+});
+
+test('mobile search header and results fit reduced viewport space independently',async({context,page})=>{
+ await fixture(context);await page.setViewportSize({width:390,height:460});await open(page);
+ await page.locator('.advisor-mobile-search-launch').click();
+ const screen=page.getByRole('dialog',{name:'Add medicine',exact:true});
+ const input=screen.getByLabel('Search medicine name or strength',{exact:true});await input.fill('Example');
+ await expect(screen.locator('article')).toHaveCount(2);
+ const field=await input.boundingBox();const results=await screen.locator('.advisor-medicine-screen-results').boundingBox();
+ expect(field!.y).toBeGreaterThanOrEqual(0);expect(results!.y).toBeGreaterThan(field!.y+field!.height);
+ expect(results!.y+results!.height).toBeLessThanOrEqual(460);
+ await page.screenshot({path:'test-results/advisor-mobile-search-screen.png'});
 });

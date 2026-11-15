@@ -12,6 +12,8 @@ import commonCatalogueEn from '@have/shared/i18n/catalogue/en.json'
 import commonCatalogueAr from '@have/shared/i18n/catalogue/ar.json'
 import purchaseEn from './features/orders/locales/en.json'
 import purchaseAr from './features/orders/locales/ar.json'
+import prescriptionEn from './features/prescriptions/locales/en.json'
+import prescriptionAr from './features/prescriptions/locales/ar.json'
 
 initializeTelemetry('hub')
 const i18n = await createAppI18n('hub')
@@ -23,4 +25,6 @@ i18n.addResourceBundle('en', 'catalogue', commonCatalogueEn)
 i18n.addResourceBundle('ar', 'catalogue', commonCatalogueAr)
 i18n.addResourceBundle('en', 'hubPurchase', purchaseEn)
 i18n.addResourceBundle('ar', 'hubPurchase', purchaseAr)
+i18n.addResourceBundle('en', 'prescriptions', prescriptionEn)
+i18n.addResourceBundle('ar', 'prescriptions', prescriptionAr)
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

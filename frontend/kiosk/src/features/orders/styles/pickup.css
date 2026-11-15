@@ -1,0 +1,13 @@
+.terminal-pickup-launch { margin-top:20px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.terminal-pickup-launch p { margin:0; font-size:17px; }
+.terminal-pickup { position:absolute; inset:0; z-index:30; background:#f3f5fe; color:#292b31; padding:32px 70px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; }
+.terminal-pickup h1 { font-size:32px; margin:0 0 12px; }
+.terminal-pickup p { margin:9px 0; font-size:19px; }
+.terminal-pickup-count { font-size:34px; color:#5d5294; margin:14px 0; }
+.terminal-pickup-actions { display:flex; gap:24px; justify-content:center; margin-top:24px; }
+.terminal-pickup-actions button { min-width:230px; }
+.terminal-pickup form { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; max-width:720px; }
+.terminal-pickup form label,.terminal-pickup form p { grid-column:1/-1; }
+.terminal-pickup label { display:grid; gap:10px; }
+.terminal-pickup input { width:100%; padding:14px; border:1px solid #9181d0; border-radius:12px; background:white; color:#292b31; font-size:19px; direction:ltr; }
+.terminal-attract { position:relative; }

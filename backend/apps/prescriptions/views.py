@@ -21,6 +21,8 @@ from .dosage import dose_unit
 from . import services
 from .serializers import (
     LookupInput,
+    PatientSearchInput,
+    AdvisorPatientSuggestions,
     SearchInput,
     IssueInput,
     RevokeInput,
@@ -87,6 +89,22 @@ class PatientLookupView(AdvisorView):
                 patient_date_of_birth=patient.customer.date_of_birth,
             )
         return Response(result)
+
+
+class PatientSearchView(AdvisorView):
+    @extend_schema(tags=['Advisor'], request=PatientSearchInput, responses=AdvisorPatientSuggestions)
+    def post(self, request):
+        values = valid(PatientSearchInput, request)
+        enforce_limit('advisor-patient-lookup', str(request.user.pk), 30, 300)
+        enforce_limit('advisor-patient-lookup-source', source(request), 60, 300)
+        patients = User.objects.filter(
+            account_type='CUSTOMER', phone_number__startswith=values['phone_prefix'],
+        ).order_by('phone_number')[:5]
+        return Response({'items': [{
+            'patient_phone_number': patient.phone_number,
+            'patient_first_name': patient.first_name,
+            'patient_last_name': patient.last_name,
+        } for patient in patients]})
 
 
 class MedicineSearchView(AdvisorView):

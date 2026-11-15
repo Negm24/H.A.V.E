@@ -187,7 +187,7 @@ def prescription_data(row):
             or ""
         )
         or None,
-        "claim_status": "UNCLAIMED",
+        "claim_status": "CLAIMED" if row.customer_id else "UNCLAIMED",
     }
 
 

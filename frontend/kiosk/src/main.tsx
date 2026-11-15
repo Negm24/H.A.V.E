@@ -13,6 +13,8 @@ import dashboardEn from './features/dashboard/locales/en.json'
 import dashboardAr from './features/dashboard/locales/ar.json'
 import ordersEn from './features/orders/locales/en.json'
 import ordersAr from './features/orders/locales/ar.json'
+import pickupEn from './features/pickup/locales/en.json'
+import pickupAr from './features/pickup/locales/ar.json'
 import catalogueEn from '@have/shared/i18n/catalogue/en.json'
 import catalogueAr from '@have/shared/i18n/catalogue/ar.json'
 
@@ -25,6 +27,8 @@ i18n.addResourceBundle('en', 'catalogue', catalogueEn)
 i18n.addResourceBundle('ar', 'catalogue', catalogueAr)
 i18n.addResourceBundle('en', 'orders', ordersEn)
 i18n.addResourceBundle('ar', 'orders', ordersAr)
+i18n.addResourceBundle('en', 'pickup', pickupEn)
+i18n.addResourceBundle('ar', 'pickup', pickupAr)
 for (const [namespace, en, ar] of [['session', sessionEn, sessionAr], ['auth', authEn, authAr], ['dashboard', dashboardEn, dashboardAr]] as const) {
   i18n.addResourceBundle('en', namespace, en)
   i18n.addResourceBundle('ar', namespace, ar)

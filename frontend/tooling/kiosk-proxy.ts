@@ -16,6 +16,7 @@ const methods = new Map([
 ])
 
 export function terminalMethod(path: string): string | undefined {
+  if (/^\/api\/v1\/terminals\/orders\/pickup\/(?:scan|confirm|dismiss)\/$/.test(path)) return 'POST'
   if (path === '/api/v1/terminals/orders/') return 'GET'
   if (path === '/api/v1/terminals/orders/summary/') return 'GET'
   if (path === '/api/v1/terminals/orders/checkout/') return 'POST'

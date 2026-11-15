@@ -1,5 +1,21 @@
 # Increment 3 — H.A.V.E Hub authentication
 
+Prescription purchasing and express pickup — 2026-11-15. My prescriptions supports
+explicit verified-phone claiming, history, per-supply balances and partial selection
+before Kashier checkout. Paid orders expose three-minute, order-scoped pickup passes.
+Read docs/hub-prescriptions-pickup-contract.md and the 15 November readiness report
+before modifying claims, allowance holds or pickup authorization. The normal browser
+suite includes prescriptions-pickup.spec.ts. prescriptions-live.spec.ts is opt-in and
+uses the separate Django LiveServer test database.
+
+Prescription UI review — 2026-11-15. The list and detail use a clear Kiosk →
+medicine selection → review hierarchy, directly visible signed instructions,
+expandable pack/refill balances and per-pack price labels. Keep prescription
+allowance separate from machine stock. Preserve keyboard tabs, readable limit
+feedback, responsive EN/AR presentation and reduced-motion transitions when editing
+this feature. Presentation changes must not alter the immutable checkout or its
+explicit uncertain-response retry.
+
 UI polish — 2026-11-10: Dashboard My profile uses the shared decorative person
 SVG with its visible localized label. Portrait unpaid-payment warning replacement,
 collection counts, layout, navigation and refresh/session behavior are preserved.

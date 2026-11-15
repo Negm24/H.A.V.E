@@ -5,7 +5,7 @@ import { browserSessionLock } from '@have/shared/auth/browser-lock'
 
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('have:hub:session-events') : null
 export const hubSession = createCookieSession(customerApi, browserSessionLock('have:hub:session'), event => channel?.postMessage(event))
-const Context = createContext<{ session: typeof hubSession; status: 'loading' | 'anonymous' | 'authenticated'; customer: Customer | null; notice: string; logout: () => Promise<void> } | null>(null)
+const Context = createContext<{ session: typeof hubSession; status: 'loading' | 'anonymous' | 'authenticated'; customer: Customer | null; notice: string; dismissNotice: () => void; logout: () => Promise<void> } | null>(null)
 let started = false
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -21,7 +21,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNotice('')
     try { await hubSession.logout() } catch { setNotice('logoutFailed') }
   }
-  return <Context.Provider value={{ ...state, session: hubSession, notice, logout }}>{children}</Context.Provider>
+  return <Context.Provider value={{ ...state, session: hubSession, notice, dismissNotice: () => setNotice(''), logout }}>{children}</Context.Provider>
 }
 
 export function useSession() {

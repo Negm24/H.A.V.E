@@ -24,8 +24,13 @@ from apps.observability.api.urls import owner_urlpatterns as technical_urls, pub
 from apps.catalogue.api.urls import hub_urlpatterns
 from apps.orders.api.urls import hub_urlpatterns as hub_orders, terminal_urlpatterns as terminal_orders, owner_urlpatterns as owner_orders
 from apps.payments.api.urls import hub_urlpatterns as hub_payments
+from apps.prescriptions.customer_views import CustomerPrescriptionsView, CustomerPrescriptionDetailView, CustomerPrescriptionClaimView, PrescriptionCheckoutView
 
 urlpatterns = [
+    path("api/v1/hub/prescriptions/", CustomerPrescriptionsView.as_view(), name="hub-prescriptions"),
+    path("api/v1/hub/prescriptions/checkout/", PrescriptionCheckoutView.as_view(), name="hub-prescription-checkout"),
+    path("api/v1/hub/prescriptions/<uuid:prescription_id>/", CustomerPrescriptionDetailView.as_view(), name="hub-prescription-detail"),
+    path("api/v1/hub/prescriptions/<uuid:prescription_id>/claim/", CustomerPrescriptionClaimView.as_view(), name="hub-prescription-claim"),
     path("api/v1/advisor/", include("apps.prescriptions.urls")),
     path("api/v1/owner/technical/", include(technical_urls)),
     path("api/v1/owner/", include("apps.operations.api.urls")),

@@ -71,6 +71,7 @@
   "cameraUnavailable": "No usable camera was found. Close other camera apps and try again.",
   "qrProblem": "Unable to read or check this QR. It may be invalid, expired or unavailable. Try again.",
   "qrApprovalFailed": "Kiosk sign-in could not be confirmed. We are checking its status. If it does not sign in, generate a new QR on the kiosk and scan again.",
+  "dismissNotice": "Dismiss message",
   "restoreFailed": "Could not restore your session. Check your connection and sign in again.",
   "logoutFailed": "You are signed out on this screen, but server-side sign-out was not confirmed. Reconnect and sign in, then sign out to confirm it.",
   "qrStatus": {

@@ -28,9 +28,13 @@ def service_action_blocker():
     return None
 
 
-def live_session(terminal):
+def live_session(terminal, *, include_pickup=True):
     """True/False, or None if live activity cannot safely be determined."""
     try:
+        if include_pickup:
+            from apps.orders.services.pickup_services import active_pickup
+            if active_pickup(terminal):
+                return True
         raw = get_redis_client().get(session_key(terminal.pk))
         if not raw:
             return False

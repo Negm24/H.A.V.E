@@ -1,4 +1,9 @@
 {
+  "addMedicine": "Add medicine",
+  "clearSearch": "Clear search",
+  "medicineSearchHint": "Search by medicine name or strength.",
+
+  "instructionsIncomplete": "Instructions incomplete",
   "registration": {
     "unsavedChanges": "Unsaved changes",
     "eyebrow": "JOIN THE DOCTOR WORKSPACE",
@@ -73,7 +78,7 @@
   "sms": "Enter the code sent to your phone",
   "emailCode": "Enter the code sent to your email",
   "mfa": "Authenticator verification",
-  "enroll": "Add this secret to your authenticator, then enter its six-digit code.",
+  "enroll": "Scan this QR code using the add-account option in Microsoft Authenticator, or enter the setup key below manually. Then enter the six-digit code.",
   "waiting": "Waiting for approval",
   "rejected": "Application rejected",
   "submitted": "Application submitted. Sign in to check its status.",
@@ -220,5 +225,26 @@
   "doctor_name_en": "Doctor name in English (without Dr.)",
   "doctor_name_ar": "Doctor name in Arabic (without د.)",
   "details_en": "Professional details in English",
-  "details_ar": "Professional details in Arabic"
+  "details_ar": "Professional details in Arabic",
+  "appearance": "Appearance",
+  "light": "Light",
+  "dark": "Dark",
+  "system": "System",
+  "editPatient": "Edit patient",
+  "previewJump": "View preview",
+  "filters": "Filters",
+  "patientSearchHint": "Type at least 6 digits to find a patient",
+  "choosePatient": "Select the patient",
+  "noPatientMatches": "No matching patients. Enter the full phone number and patient details below.",
+  "manualPatientHint": "New patient? Enter the complete phone number and fill in their details below.",
+  "retrySearch": "Try again",
+  "helpAbout": "About {{label}}",
+  "authenticatorQr": "Scan with Microsoft Authenticator",
+  "validation": {"chooseMeal": "Select at least one meal for every meal-based medicine before reviewing.", "patientDetails": "Complete the Egyptian mobile number, first and last names in Latin letters, and a valid date of birth that is not in the future."},
+  "help": {"quantity": "The number of complete catalogue packs authorized per supply. This is separate from the amount taken at each dose.", "refills": "Additional supplies allowed after the initial supply. For example, 2 packs and 1 refill authorize 2 packs initially and another 2 packs, within the prescription validity. Zero allows no repeat supply.", "expiry": "The prescription remains valid through the end of this date in Cairo time. This is separate from the treatment duration for each medicine.", "patient_phone_number": "Type at least six digits, then select the intended patient. For a new patient, enter the complete Egyptian mobile number and their details. Confirm the identity before reviewing.", "contact_line": "Optional text printed on the letterhead, such as a clinic telephone number. It does not update your account phone number.", "replacementReason": "Issuing the corrected prescription revokes the original and links the two records. Starting a correction alone does not revoke it.", "dose": {"amount": "Amount taken at one dose, using the medicine’s catalogue unit. This is separate from packs and refills.", "modeLabel": "Choose structured instructions, write your own instructions, or explicitly record that instructions are not needed.", "scheduleLabel": "Choose fixed daily times, an hourly interval, times per day, selected meals, a single dose or use as needed. Enter the schedule you intend the patient to follow.", "foodLabel": "Describes the relationship to food. For a meal-based schedule, select at least one meal as well.", "durationLabel": "How long the patient should follow this medicine’s instructions. Prescription expiry is set separately below.", "hours": "Minimum interval between doses in hours. For use as needed, also enter the reason and maximum daily doses.", "max_doses": "Maximum doses per day for the as-needed schedule. This is a limit, not an instruction to take every allowed dose."}},
+  "errors": {"network": "Check your connection and try again.", "request": "The request could not be completed. Try again.", "validation": "Check the entered details and required fields.", "conflict": "This record changed. Reload it and review your changes before trying again.", "limited": "Too many requests. Try again after {{seconds}} seconds."},
+  "workspaceControls": "Account and appearance",
+  "savedShort": "Saved",
+  "increaseField": "Increase {{label}}",
+  "decreaseField": "Decrease {{label}}"
 }

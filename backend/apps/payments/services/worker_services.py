@@ -57,6 +57,8 @@ def run_cycle():
     progress()
     close_old_connections()
     _registration_cleanup()
+    from apps.prescriptions.customer_services import cancel_invalid_paid_orders
+    cancel_invalid_paid_orders()
     now = timezone.now()
     stats = {name: 0 for name in ("support_actions", "reconciled", "fulfilled", "expired", "refund_requested", "refunded", "receipts", "notices", "cart_cleanups", "errors")}
     check_stop()
