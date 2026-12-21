@@ -7,6 +7,7 @@ SAFE_FIELDS = {
     "previous_price", "is_disabled", "maintenance_enabled", "service", "action",
     "status", "previous_state", "new_state", "job_id", "duration_ms", "reason_code",
     "category_id", "product_id", "slot_id", "batch_id", "terminal_serial", "enabled",
+    "reservation_seconds", "window_seconds", "previous_enabled", "previous_reservation_seconds", "previous_window_seconds",
 }
 
 

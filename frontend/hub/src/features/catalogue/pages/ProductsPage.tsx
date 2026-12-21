@@ -1,3 +1,4 @@
+import { BrandLoading } from '@have/shared/brand'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from '@have/shared/i18n'
@@ -13,6 +14,6 @@ export function ProductsPage() {
   const items = sortProducts(products.filter(item => item.category_id === Number(categoryId)), descending)
   return <CatalogueLayout title={category ? i18n.language === 'ar' ? category.name_ar : category.name_en : t('browse')}>
     <div className="hub-product-toolbar"><p>{t('products', { count: items.length })}</p><PriceSort descending={descending} toggle={() => setDescending(value => !value)} /></div>
-    {loading ? <p role="status">{t('loading')}</p> : items.length ? <div className="hub-product-grid">{items.map(product => <HubProductCard key={product.id} product={product} />)}</div> : !catalogueError && <p>{hub('empty')}</p>}
+    {loading ? <BrandLoading>{t('loading')}</BrandLoading> : items.length ? <div className="hub-product-grid">{items.map(product => <HubProductCard key={product.id} product={product} />)}</div> : !catalogueError && <p>{hub('empty')}</p>}
   </CatalogueLayout>
 }

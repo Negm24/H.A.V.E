@@ -16,6 +16,8 @@ def deliver_receipt(receipt_id):
     with transaction.atomic():
         receipt = Receipt.objects.select_for_update(of=("self",)).select_related("order").get(pk=receipt_id)
         now = timezone.now()
+        if not receipt.order.email_receipt_to:
+            return False
         if receipt.email_sent_at or receipt.next_email_at and receipt.next_email_at > now:
             return bool(receipt.email_sent_at)
         receipt.email_attempts += 1

@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import type { AdminRecord } from "@have/shared/api/owner";
 import { date, number, text } from "../../../app/hooks";
+import { ResourceReading } from "../../../components/CurrentResources";
 import { Empty } from "../../../components/ui";
 import { percentile, record } from "../../../components/charts";
 
@@ -61,22 +62,20 @@ export function ResourcePillars({ containers }: { containers: AdminRecord[] }) {
                   ? "Not measured"
                   : `${reading.toFixed(1)}${unit}`;
               return (
-                <figure key={String(row.service)} className="resource-pillar">
+                <figure key={String(row.container ?? row.service)} className="resource-pillar">
                   <div
                     className={`resource-pillar-track${reading === null ? " resource-pillar-missing" : ""}`}
                     role="img"
                     aria-label={`${text(row.service)} · ${metric.toUpperCase()}: ${label}`}
                   >
-                    {reading !== null && (
-                      <div
-                        className="resource-pillar-fill"
-                        style={{ height: `${(reading / ceiling) * 100}%` }}
-                      />
-                    )}
+                    <div
+                      className="resource-pillar-fill"
+                      style={{ "--resource-fill": `${((reading ?? 0) / ceiling) * 100}%` } as CSSProperties}
+                    />
                   </div>
-                  <figcaption>
+                  <figcaption title={text(row.container ?? row.service)}>
                     <strong>{text(row.service)}</strong>
-                    <span>{label}</span>
+                    {reading === null ? <span>{label}</span> : <ResourceReading value={reading} unit={unit} decorative />}
                   </figcaption>
                 </figure>
               );

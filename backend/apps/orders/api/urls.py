@@ -1,13 +1,13 @@
 from django.urls import path
 from .views.hub_views import (
     CollectionTerminalsView, HubCheckoutView, HubOrdersView, HubOrderDetailView, HubOrderCancelView, HubOrderReorderView,
-    HubOrderResumeView, HubOrderSummaryView,
+    HubOrderResumeView, HubOrderSummaryView, HubOrderHistoryView, HubReservationRequestView,
 )
 from .views.terminal_views import (
     TerminalCheckoutView, TerminalOrdersView, TerminalOrderDetailView, TerminalOrderCancelView, TerminalOrderReorderView,
     TerminalOrderCollectView, TerminalPaymentResultView, TerminalPaymentResultEndView,
     TerminalPaymentResultActivityView,
-    TerminalOrderResumeView, TerminalOrderSummaryView,
+    TerminalOrderResumeView, TerminalOrderSummaryView, TerminalOrderHistoryView,
     TerminalPaymentContinueView,
 )
 from .views.owner_views import OwnerOrderCancelView, OwnerOrderReconcileView
@@ -19,7 +19,9 @@ hub_urlpatterns = [
     path("terminals/", CollectionTerminalsView.as_view(), name="hub-collection-terminals"),
     path("checkout/", HubCheckoutView.as_view(), name="hub-checkout"),
     path("summary/", HubOrderSummaryView.as_view(), name="hub-order-summary"),
+    path("history/", HubOrderHistoryView.as_view(), name="hub-order-history"),
     path("<uuid:order_id>/", HubOrderDetailView.as_view(), name="hub-order-detail"),
+    path("<uuid:order_id>/reservation-request/", HubReservationRequestView.as_view(), name="hub-reservation-request"),
     path("<uuid:order_id>/cancel/", HubOrderCancelView.as_view(), name="hub-order-cancel"),
     path("<uuid:order_id>/reorder/", HubOrderReorderView.as_view(), name="hub-order-reorder"),
     path("<uuid:order_id>/resume/", HubOrderResumeView.as_view(), name="hub-order-resume"),
@@ -31,6 +33,7 @@ terminal_urlpatterns = [
     path("", TerminalOrdersView.as_view(), name="terminal-orders"),
     path("checkout/", TerminalCheckoutView.as_view(), name="terminal-checkout"),
     path("summary/", TerminalOrderSummaryView.as_view(), name="terminal-order-summary"),
+    path("history/", TerminalOrderHistoryView.as_view(), name="terminal-order-history"),
     path("<uuid:order_id>/", TerminalOrderDetailView.as_view(), name="terminal-order-detail"),
     path("<uuid:order_id>/cancel/", TerminalOrderCancelView.as_view(), name="terminal-order-cancel"),
     path("<uuid:order_id>/reorder/", TerminalOrderReorderView.as_view(), name="terminal-order-reorder"),

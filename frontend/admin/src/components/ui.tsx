@@ -1,3 +1,4 @@
+import { BrandLoading, CrackedMark, RefreshFailure } from '@have/shared/brand'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Button } from '@have/shared/ui/controls'
 import type { AdminRecord, PageResult } from '@have/shared/api/owner'
@@ -19,7 +20,15 @@ export function Badge({ value, tone: suppliedTone }: { value: unknown; tone?: 'p
   return <span className={`admin-badge admin-badge--${suppliedTone ?? tone}`}>{label.replace(/_/g, ' ')}</span>
 }
 export function Empty({ title = 'No records found', children }: { title?: string; children?: ReactNode }) { return <div className="admin-empty"><span aria-hidden="true">◇</span><h3>{title}</h3><p>{children ?? 'Records will appear here when they are available.'}</p></div> }
-export function ReadState({ loading, error, refresh }: { loading: boolean; error: string; refresh: () => void }) { return <>{loading && <p role="status" className="admin-loading">Loading current records…</p>}{error && <div className="admin-error" role="alert"><p>{error}</p><Button onClick={refresh}>Refresh</Button></div>}</> }
+export function ReadState({ loading, error, refresh, data }: { loading: boolean; error: string; refresh: () => void; data?: unknown }) {
+  if (data !== null && data !== undefined) return <RefreshFailure failed={!!error} pending={loading} retry={refresh} />
+  if (loading) return <BrandLoading>Loading current records…</BrandLoading>
+  return error ? <div className="admin-error have-read-error" role="alert"><CrackedMark size={40} title="" animated /><p>{error}</p><Button onClick={refresh}>Try again</Button></div> : null
+}
+export function MonitoringStatus({ connected, lastSeen }: { connected: boolean; lastSeen: unknown }) {
+  if (connected) return null
+  return <p className="admin-notice"><strong>Monitoring disconnected.</strong> {lastSeen ? `Last host report ${date(lastSeen)} Cairo time.` : 'Waiting for the first host report.'}</p>
+}
 export function Dialog({ title, children, close, busy = false }: { title: string; children: ReactNode; close: () => void; busy?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => { const previous = document.activeElement as HTMLElement | null, node = dialog.current; node?.showModal(); return () => { node?.close(); if (previous?.isConnected) previous.focus() } }, [])

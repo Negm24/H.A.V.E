@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { generateFixtureQr } from './qr-fixture'
 
 const origin = 'http://localhost:5174'
-const customer = { id: 'HAV-C876-000000000024', account_type: 'CUSTOMER', first_name: 'Hub', last_name: 'Tester', phone_number: '+201099998876', email: 'hub-tester@example.test', date_of_birth: '24-01-2005', phone_verified_at: '2026-10-10T00:00:00Z' }
+const customer = { id: 'HAV-C876-000000000024', account_type: 'CUSTOMER', first_name: 'Hub', last_name: 'Tester', phone_number: '+201099998876', email: 'hub-tester@example.test', date_of_birth: '24-01-2005', phone_verified_at: '2026-10-10T00:00:00Z', email_verified_at: null }
 const challengeId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
 const payload = `${challengeId}.test-secret`
 type Call = { path: string; method: string; body: Record<string, unknown> | null; bearer: string | undefined }
@@ -93,27 +93,224 @@ async function fakeCamera(page: Page, qrPayload = payload) {
 }
 
 test('login, remember me, real-shaped profile, reload restoration and logout', async ({ context, page }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const calls = await mockHub(context); await login(page, '4826', true)
   await expect(page.getByRole('heading', { name: 'Hello, Hub' })).toBeVisible()
   expect(calls.find(call => call.path.endsWith('/hub/login/'))?.body).toEqual({ phone_number: '1099998876', pin: '4826', remember_me: true })
   await page.getByRole('link', { name: /My profile/ }).click()
-  await expect(page.getByText(customer.email, { exact: true })).toBeVisible(); await expect(page.getByText('24-01-2005', { exact: true })).toBeVisible()
-  await expect(page.locator('input')).toHaveCount(0); await expect.poll(() => calls.find(call => call.path.endsWith('/hub/me/'))?.bearer).toMatch(/^Bearer access-/)
+  const copy = page.getByRole('button', { name: 'Copy account ID' })
+  await expect(copy.getByText('Account ID', { exact: true })).toBeVisible()
+  await expect(copy.getByText(customer.id, { exact: true })).toBeVisible()
+  await expect(copy.locator('svg')).toHaveCount(1)
+  await expect(page.locator('.hub-profile-hero')).not.toContainText('Verified account')
+  await copy.focus()
+  await copy.press('Enter')
+  await expect(page.getByText('Account ID copied.', { exact: true })).toHaveCount(1)
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(customer.id)
+  await expect(page.getByText(customer.email, { exact: true })).toBeVisible()
+  const labels = page.locator('.hub-profile-fields dt')
+  await expect(labels.filter({ hasText: 'Phone number' }).getByRole('img', { name: 'Verified', exact: true })).toBeVisible()
+  const emailLabel = labels.filter({ hasText: 'Email address' })
+  await expect(emailLabel.getByRole('img', { name: 'Not verified', exact: true })).toBeVisible()
+  await expect(page.getByText('January 24, 2005', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Payment methods' })).toHaveAttribute('href', '/payment-methods')
+  const security = page.getByRole('button', { name: /^Security/ })
+  const settings = page.getByRole('button', { name: /^Settings/ })
+  const privacy = page.getByRole('button', { name: /^Privacy & data/ })
+  for (const trigger of [security, settings, privacy]) {
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  }
+  await security.click()
+  await settings.click()
+  await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'View', exact: true })).toBeDisabled()
+  await expect(page.getByRole('group', { name: 'Appearance' }).getByRole('button')).toHaveCount(3)
+  await expect(page.getByRole('combobox', { name: 'Preferred kiosk' })).toBeDisabled()
+  await expect(page.getByRole('switch', { name: 'Collection reminders' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: /sign in to kiosk/i })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
+  await privacy.click()
+  await expect(privacy).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.hub-profile-accordion').filter({ has: privacy }).locator('.hub-profile-options')).toHaveCount(0)
+  await expect(page.locator('input')).toHaveCount(0)
+  await expect.poll(() => calls.find(call => call.path.endsWith('/hub/me/'))?.bearer).toMatch(/^Bearer access-/)
+  const profileReads = calls.filter(call => call.path.endsWith('/hub/me/')).length
+  await page.getByRole('button', { name: 'Refresh profile' }).click()
+  await expect.poll(() => calls.filter(call => call.path.endsWith('/hub/me/')).length).toBeGreaterThan(profileReads)
+  await page.route('**/hub/me/', route => route.fulfill({ json: { ...customer, email_verified_at: customer.phone_verified_at } }))
+  await page.getByRole('button', { name: 'Refresh profile' }).click()
+  await expect(emailLabel.getByRole('img', { name: 'Verified', exact: true })).toBeVisible()
   await page.reload(); await expect(page.getByText(customer.email, { exact: true })).toBeVisible()
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
   await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(page.getByText(customer.email)).toHaveCount(0)
 })
+
+test('profile accordion height moves later sections during expansion and collapse', async ({ context, page }) => {
+  await mockHub(context); await login(page)
+  await page.getByRole('link', { name: /My profile/ }).click()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const security = page.getByRole('button', { name: /^Security/ })
+  const positions = await security.evaluate(async (trigger: HTMLButtonElement) => {
+    const body = document.getElementById(trigger.getAttribute('aria-controls')!)!
+    const next = trigger.parentElement!.nextElementSibling!
+    const top = () => next.getBoundingClientRect().top + window.scrollY
+    const sample = async () => {
+      const start = top()
+      trigger.click()
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      const transition = body.getAnimations()[0]
+      if (!transition) throw new Error('Expected the accordion height to animate')
+      transition.pause()
+      transition.currentTime = Number(transition.effect!.getTiming().duration) / 2
+      const middle = top()
+      transition.finish()
+      return [start, middle, top()]
+    }
+    return { opening: await sample(), closing: await sample() }
+  })
+  const [closed, opening, open] = positions.opening
+  const [beforeClose, closing, afterClose] = positions.closing
+  expect(opening).toBeGreaterThan(closed)
+  expect(opening).toBeLessThan(open)
+  expect(closing).toBeLessThan(beforeClose)
+  expect(closing).toBeGreaterThan(afterClose)
+  expect(afterClose).toBeCloseTo(closed)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await security.press('Enter')
+  await expect(security).toHaveAttribute('aria-expanded', 'true')
+  expect(await security.evaluate(trigger => trigger.nextElementSibling!.getAnimations().length)).toBe(0)
+})
+
+test('profile particles follow locally while the logo responds across the page', async ({ context, page }) => {
+  await mockHub(context); await login(page)
+  await page.getByRole('link', { name: /My profile/ }).click()
+  const hero = page.locator('.hub-profile-hero')
+  const mark = hero.locator('.hub-profile-watermark')
+  const canvas = hero.locator('canvas')
+  await expect(mark).toHaveCSS('transform', 'none')
+  const averageX = () => canvas.evaluate((element: HTMLCanvasElement) => {
+    const { width, height } = element
+    const pixels = element.getContext('2d')!.getImageData(0, 0, width, height).data
+    let total = 0, weighted = 0
+    for (let pixel = 0; pixel < width * height; pixel++) {
+      const alpha = pixels[pixel * 4 + 3]
+      total += alpha
+      weighted += (pixel % width) * alpha
+    }
+    return weighted / total / width
+  })
+  const logoX = () => mark.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).m41)
+  const bounds = (await hero.boundingBox())!
+  const logo = (await mark.boundingBox())!
+  expect(Math.abs(logo.y + logo.height / 2 - bounds.y - bounds.height / 2)).toBeLessThan(1)
+  await hero.hover({ position: { x: bounds.width * 0.2, y: bounds.height * 0.5 } })
+  await expect.poll(averageX).toBeLessThan(0.35)
+  await expect.poll(logoX).toBeLessThan(-13)
+
+  await page.mouse.move(page.viewportSize()!.width * 0.9, bounds.y - 20)
+  await expect.poll(logoX).toBeGreaterThan(24)
+  await expect.poll(averageX).toBeGreaterThan(0.39)
+  await expect(mark).toHaveCSS('transform', 'none')
+
+  const scrollResponse = await mark.evaluate(async element => {
+    const matrix = () => new DOMMatrixReadOnly(getComputedStyle(element).transform)
+    const degrees = () => Math.atan2(matrix().b, matrix().a) * 180 / Math.PI
+    const startAngle = degrees()
+    const scrollStart = window.scrollY
+    window.scrollTo({ top: scrollStart + 48, behavior: 'instant' })
+    let lift = 0, tilt = 0
+    const end = performance.now() + 400
+    while (performance.now() < end) {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      lift = Math.max(lift, Math.abs(matrix().f))
+      tilt = Math.max(tilt, degrees() - startAngle)
+    }
+    window.scrollTo({ top: scrollStart, behavior: 'instant' })
+    return { lift, tilt }
+  })
+  expect(scrollResponse.tilt).toBeGreaterThan(1)
+  expect(scrollResponse.lift).toBeLessThan(9)
+
+  await expect(mark).toHaveCSS('transform', 'none')
+
+  const touch = await context.newCDPSession(page)
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width * 0.78, y: bounds.y + bounds.height * 0.3 }],
+  })
+  await expect.poll(averageX).toBeGreaterThan(0.65)
+  await expect.poll(logoX).toBeGreaterThan(13)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(mark).toHaveCSS('transform', 'none')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(mark).toHaveCSS('transform', 'none')
+  await expect(async () => {
+    const still = await canvas.evaluate(async (element: HTMLCanvasElement) => {
+      const initial = element.toDataURL()
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return element.toDataURL() === initial
+    })
+    expect(still).toBe(true)
+  }).toPass()
+})
 test('wrong PIN and rate limit have usable states and no automatic login retry', async ({ context, page }) => {
   const calls = await mockHub(context, { limited: true }); await login(page)
   await expect(page.getByRole('alert')).toContainText('Too many attempts')
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Four-digit PIN', { exact: true })).toHaveValue('4826')
   expect(calls.filter(call => call.path.endsWith('/hub/login/'))).toHaveLength(1)
 })
 test('wrong credentials preserve the public screen', async ({ context, page }) => {
-  await mockHub(context); await login(page, '7392')
+  await mockHub(context)
+  let finishLogin!: () => void
+  const loginPending = new Promise<void>(resolve => { finishLogin = resolve })
+  await page.route('**/hub/login/', async route => {
+    await loginPending
+    await route.fallback()
+  })
+  await page.goto(origin)
+  const mark = page.locator('.hub-intro-mark svg')
+  await expect(mark).toBeVisible()
+  const artworkGeometry = () => mark.evaluate((svg: SVGSVGElement) => {
+    const { a, d, e, f } = svg.getCTM()!
+    return { scaleX: a, scaleY: d, offsetX: e, offsetY: f }
+  })
+  const idleGeometry = await artworkGeometry()
+  await page.getByLabel('Phone number', { exact: true }).fill('1099998876')
+  await page.getByLabel('Four-digit PIN', { exact: true }).fill('7392')
+  try {
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(mark.locator('.ld-arc')).toHaveCount(1)
+    expect(await artworkGeometry()).toEqual(idleGeometry)
+  } finally {
+    finishLogin()
+  }
   await expect(page.getByRole('alert')).toContainText('not accepted')
+  await expect(mark.locator('.er-shake')).toHaveCount(1)
+  expect(await artworkGeometry()).toEqual(idleGeometry)
   await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByLabel('Phone number', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Phone number', { exact: true })).toBeFocused()
+  await expect(page.getByLabel('Four-digit PIN', { exact: true })).toHaveValue('')
+  await expect(page.locator('.hub-intro-response')).toBeVisible()
+  await expect(page.locator('.hub-intro-response')).toHaveCSS('border-inline-start-width', '3px')
+  await expect(page.locator('.hub-intro-falling > span').first()).toHaveCSS('opacity', '0')
+  await page.getByRole('button', { name: 'العربية', exact: true }).click()
+  await expect(page.locator('.hub-intro-response')).toContainText('لم تُقبل بيانات الدخول')
+  await expect(page.getByRole('alert')).toContainText('لم تُقبل بيانات الدخول')
+  await page.setViewportSize({ width: 390, height: 530 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const compact = page.locator('.hub-auth-compact-feedback')
+  await expect(compact).toBeVisible()
+  await expect(compact).toContainText('لم تُقبل بيانات الدخول')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await expect(compact).toContainText('not accepted')
+  await expect(page.getByRole('alert')).toContainText('not accepted')
+  await expect(page.locator('.hub-intro')).toBeHidden()
+  await expect(page.getByRole('alert')).toHaveCount(1)
 })
 test('signup verifies SMS then email with one challenge, and never logs in', async ({ context, page }) => {
   const calls = await mockHub(context); await registration(page)

@@ -225,8 +225,8 @@ button.advisor-danger { color: #a3231c; border-color: #eac4c2; background: #fff7
 .advisor-preview-center .advisor-clinic-logo {max-width:100%;max-height:70px;margin:0 auto 14px;}
 .advisor-header-settings p {font-size:12px;color:var(--advisor-muted);margin:10px 0;}
 
-.advisor-platform-brand {position:absolute;top:9px;right:16px;width:100px;height:26.15px;overflow:hidden;}
-.advisor-platform-brand img {position:absolute;width:369.231px;height:221.538px;max-width:none;left:-266.154px;top:-170.769px;}
+.advisor-platform-brand {position:absolute;top:9px;right:16px;display:flex;gap:5px;align-items:center;direction:ltr;}
+.advisor-platform-brand img {display:block;width:28px;height:28px;}
 .advisor-letterhead-sample-header {margin-top:20px;}
 
 /* Modern clinic presentation, shared by the authenticated and access screens. */
@@ -336,6 +336,7 @@ button.advisor-danger { color: #a3231c; border-color: #eac4c2; background: #fff7
 [data-advisor-theme=dark] .advisor-badge { background:var(--advisor-soft); color:var(--advisor-ink); }
 [data-advisor-theme=dark] :is(.advisor-badge--active,.advisor-issued-icon) { background:#203e33; color:#b5eed4; }
 [data-advisor-theme=dark] .advisor-badge--revoked { background:#47262d; color:#ffd6dc; }
+[data-advisor-theme=dark] .advisor-detail-heading { --have-sad-auto:#8c7bd8; --have-sad-pharm:#d9d0ff; }
 [data-advisor-theme=dark] :is(.advisor-badge--expired,.advisor-notice) { background:#40341e; color:#f3d38d; }
 [data-advisor-theme=dark] .advisor-medicine-results article span { background:var(--advisor-soft); color:var(--advisor-ink); }
 .advisor-instruction-preview strong,.advisor-instruction-preview p { color:inherit; }

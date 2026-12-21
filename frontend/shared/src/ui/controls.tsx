@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 export { ImagePlaceholder, StockBadge } from './catalogue'
-export { Button } from './button'
+export { BusyButton, Button } from './button'
 
 export function PersonIcon({ className }: { className?: string }) {
   return <svg className={className} width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -31,3 +31,5 @@ export function Dialog({ title, children }: { title: string; children: ReactNode
     <h2>{title}</h2>{children}
   </section></div>
 }
+
+export { LanguageFlag } from './language-flag'

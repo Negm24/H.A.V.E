@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ErrorPage } from '@have/shared/brand'
+import { PrescriptionsPage } from '../features/prescriptions/PrescriptionsPage'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AttractPage } from '../features/session/pages/AttractPage'
 import { LanguagePage } from '../features/session/pages/LanguagePage'
 import { GuestHomePage } from '../features/session/pages/GuestHomePage'
@@ -20,7 +22,8 @@ import { PaymentReturnPage } from '../features/orders/pages/PaymentReturnPage'
 
 export function AppRoutes() {
   const { state } = useSession()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
   const { i18n } = useTranslation()
   // A hosted return has no in-memory session yet; its authorised result owns the
   // receipt language until Continue adopts it or End returns to attract.
@@ -28,6 +31,7 @@ export function AppRoutes() {
   const home = state.phase === 'guest' ? '/guest' : state.phase === 'customer' ? '/dashboard'
     : state.phase === 'language' || state.phase === 'starting' ? '/language' : '/'
   return <Routes>
+    <Route path="/prescriptions" element={state.phase === 'customer' ? <PrescriptionsPage /> : <Navigate to={home} replace />} />
     <Route path="/payment-return" element={<PaymentReturnPage />} />
     <Route path="/checkout" element={['guest', 'customer'].includes(state.phase) ? <CheckoutPage /> : <Navigate to={home} replace />} />
     <Route path="/profile/orders" element={state.phase === 'customer' ? <OrderHistoryPage /> : <Navigate to={home} replace />} />
@@ -43,6 +47,6 @@ export function AppRoutes() {
     <Route path="/auth/qr" element={state.phase === 'guest' ? <QrLoginPage /> : <Navigate to={home} replace />} />
     <Route path="/dashboard" element={state.phase === 'customer' ? <DashboardPage /> : <Navigate to={home} replace />} />
     <Route path="/profile" element={state.phase === 'customer' ? <ProfilePage /> : <Navigate to={home} replace />} />
-    <Route path="*" element={<Navigate to={home} replace />} />
+    <Route path="*" element={<ErrorPage app="kiosk" kind="missing" bilingual={home === '/'} recover={() => navigate({ pathname: home, search }, { replace: true })} />} />
   </Routes>
 }

@@ -5,7 +5,11 @@ from django.utils import timezone
 from apps.accounts.security.errors import AuthError
 from apps.catalogue.models import ProductBatch
 from apps.operations.models import ExternalStock, StockMovement
+from apps.operations.api.serializers import KioskSerializer
 from apps.operations.services.cabinet_transfers import load_plan, load, return_packs
+from apps.operations.services.inventory import cabinet_data
+from apps.operations.services.records import write_record
+from apps.terminals.models import Terminal
 from .helpers import OperationsFixtures
 
 
@@ -27,6 +31,21 @@ class FixedCabinetTests(OperationsFixtures, TestCase):
         self.assertEqual(self.slot.stock.get(batch=self.batch).quantity_on_hand,14)
         self.assertEqual(self.slot.stock.get(batch=self.later).quantity_on_hand,3)
         self.assertEqual(StockMovement.objects.count(),2)
+
+    def test_new_kiosk_has_twenty_five_fixed_positions_and_e5_uses_normal_loading(self):
+        terminal = write_record(actor=self.owner, model=Terminal, serializer_type=KioskSerializer, data={
+            "serial_number": "FIVE-BY-FIVE", "display_name": "Cabinet fixture",
+            "address_en": "Fixture", "address_ar": "تجريبي", "latitude": "0", "longitude": "0",
+        })
+        cabinet = cabinet_data(terminal)
+        self.assertEqual({slot["position"] for slot in cabinet["slots"]},
+                         {f"{row}{column}" for row in "ABCDE" for column in range(1, 6)})
+        slot = terminal.slots.get(cabinet_row=5, cabinet_column=5)
+        plan = load_plan(slot_id=slot.pk, product_id=self.product.pk, quantity=1)
+        allocations = [{key: row[key] for key in ("batch_id", "quantity", "revision")} for row in plan["batches"]]
+        load(actor=self.owner, slot_id=slot.pk, product_id=self.product.pk, quantity=1,
+             slot_revision=slot.revision, batches=allocations, action_id=uuid4())
+        self.assertEqual(slot.stock.get(batch=self.batch).quantity_on_hand, 1)
 
     def test_return_respects_reservations_and_is_idempotent(self):
         self.reserve()

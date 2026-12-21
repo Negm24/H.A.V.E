@@ -3,11 +3,12 @@ from collections import defaultdict
 from datetime import timedelta, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
-from django.db.models import Sum, Count, Q
+from django.db.models import Sum, Count, F, Q
 from django.utils import timezone
 from apps.accounts.security.errors import AuthError
 from apps.payments.models import PaymentTransaction
 from apps.orders.models import Order, OrderProduct
+from apps.observability.models import MetricBucket
 from apps.terminals.models import Terminal, TerminalStock
 from apps.operations.api.readers import serialize
 
@@ -121,8 +122,14 @@ def fleet(period="month"):
             expiry[(stock.terminal_slot.terminal_id, stock.terminal_slot.terminal.display_name, bucket)] += stock.quantity_on_hand
     collected = Order.objects.filter(collection_required=True, paid_at__isnull=False, status="COMPLETED", completed_at__gte=start, completed_at__lte=end).count()
     expired = Order.objects.filter(collection_required=True, paid_at__isnull=False, cancellation_reason="COLLECTION_EXPIRED", cancelled_at__gte=start, cancelled_at__lte=end).count()
+    late = Order.objects.filter(collection_required=True, status="COMPLETED",
+        collection_reserved_until__isnull=False, completed_at__gte=start, completed_at__lte=end,
+    ).filter(completed_at__gte=F("collection_reserved_until")).count()
+    no_stock = MetricBucket.objects.filter(metric="order.collection_no_stock", minute__gte=start, minute__lte=end
+        ).aggregate(total=Sum("count"))["total"] or 0
     return {"observed_at": now.isoformat(), "period": period, "start": start.isoformat(), "end": end.isoformat(),
         "machines": [serialize("kiosks", terminal) for terminal in Terminal.objects.order_by("display_name")],
         "waiting_collections": {"count": waiting.count(), "amount": money(waiting.aggregate(total=Sum("total_paid"))["total"]), "nearest_deadline": nearest},
         "expiring_stock": [{"terminal_serial": serial, "label": label, "bucket": bucket, "quantity": quantity} for (serial,label,bucket),quantity in expiry.items()],
-        "collection_outcomes": {"collected": collected, "expired": expired}}
+        "collection_outcomes": {"collected": collected, "collected_after_reservation": late,
+            "expired": expired, "late_checks_without_stock": no_stock}}

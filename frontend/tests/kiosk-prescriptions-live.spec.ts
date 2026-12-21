@@ -1,0 +1,52 @@
+
+import {test,expect} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+test('real Terminal claim payment and dispense synchronize to Hub',async({browser})=>{
+ test.skip(process.env.TERMINAL_PRESCRIPTION_LIVE!=='true','Requires isolated Django fixture')
+ test.setTimeout(90000)
+ const fixture=JSON.parse(readFileSync('/tmp/prescription-browser-ready.json','utf8'))
+ const context=await browser.newContext()
+ let orderId=''
+ await context.route('**/api/v1/**',async route=>{
+   const request=route.request(),url=new URL(request.url())
+   const headers={...request.headers(),host:url.host}
+   if(url.port==='5173')Object.assign(headers,{'x-terminal-serial':fixture.serial,'x-terminal-key':fixture.device_key})
+   const response=await route.fetch({url:fixture.origin+url.pathname+url.search,headers})
+   if(url.pathname.endsWith('/checkout/')&&response.ok())orderId=(await response.json()).order.id
+   await route.fulfill({response})
+ })
+ await context.route('https://payments.kashier.io/session/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Controlled test payment</h1>'}))
+ const page=await context.newPage()
+ await page.setViewportSize({width:1024,height:600})
+ await page.goto('http://localhost:5173')
+ await page.getByRole('button',{name:/Touch to start/}).click()
+ await page.getByRole('button',{name:/Continue in English/}).click()
+ await page.getByRole('button',{name:/Sign in with PIN/}).click()
+ await page.getByLabel('Egyptian phone number').fill(fixture.phone)
+ await page.getByRole('button',{name:'Enter PIN',exact:true}).click()
+ await page.getByLabel('Four-digit PIN',{exact:true}).fill(fixture.pin)
+ await page.getByRole('button',{name:'My prescriptions',exact:true}).click()
+ await page.getByRole('button',{name:'Unclaimed',exact:true}).click()
+ await page.getByRole('button',{name:'Claim prescription',exact:true}).click()
+ await page.getByRole('button',{name:'Confirm claim',exact:true}).click()
+ await expect(page.locator('.trx-stepper output')).toHaveText('3')
+ await page.locator('.trx-stepper button').first().click()
+ await page.getByRole('button',{name:'Review selection',exact:true}).click()
+ await page.getByRole('button',{name:/^Pay .* EGP$/}).click()
+ await expect(page.frameLocator('.terminal-hosted-payment iframe').getByRole('heading',{name:'Controlled test payment'})).toBeVisible()
+ expect(orderId).toBeTruthy()
+ // The hosted flow polls the real backend, which reconciles the controlled provider.
+ await expect(page.getByText('Completed',{exact:true})).toBeVisible({timeout:30000})
+ const hub=await context.newPage()
+ await hub.goto('http://localhost:5174/login')
+ await hub.getByLabel('Phone number',{exact:true}).fill(fixture.phone)
+ await hub.getByLabel('Four-digit PIN',{exact:true}).fill(fixture.pin)
+ await hub.getByRole('button',{name:'Sign in',exact:true}).click()
+ await expect(hub.getByRole('link',{name:/My prescriptions/})).toBeVisible()
+ const responsePromise=hub.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/hub/prescriptions/'+fixture.rx_id+'/')
+ await hub.goto('http://localhost:5174/prescriptions/'+fixture.rx_id)
+ const data=await (await responsePromise).json()
+ expect(data.lines[0].dispensed_packs).toBe(2)
+ expect(data.lines[0].available_packs).toBe(1)
+ await context.close()
+})

@@ -532,7 +532,7 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   atomic, idempotent movements. A different product is blocked until the slot is
   emptied by returning packs to external inventory under their original batches.
   Protect active allocations and conserve batch totals during reconciliation.
-  Inventory provides exactly24 fixed physical positions in six columns and four
+  Inventory provides 25 fixed physical positions in five columns and five
   rows, with front and angled views and actual-capacity fill bars. Reserved packs
   are orange with text counts; product/image editing reuses
   Catalogue. Keyboard and touch can perform the same transfers as drag-and-drop.
@@ -594,7 +594,7 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   previously completed manual checks are recorded as user-verified separately.
 
 Implementation details and interfaces: [Admin contract](docs/admin-implementation-contract.md)
-and [Admin app guide](frontend/CODEX-Increment-5.md).
+and [Admin app guide](docs/admin-implementation-contract.md).
 
 ## 8. Hub prescriptions and express pickup
 

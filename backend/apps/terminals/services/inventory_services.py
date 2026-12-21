@@ -23,7 +23,7 @@ def set_stock(*, slot_id, batch, quantity):
     row = TerminalStock.objects.select_for_update().filter(terminal_slot=slot, batch=batch).first()
     if row:
         from apps.orders.models import StockReservation
-        held = StockReservation.objects.filter(status="ACTIVE", order_product__terminal_stock=row).aggregate(total=Sum("quantity"))["total"] or 0
+        held = StockReservation.objects.filter(status="ACTIVE", stock=row).aggregate(total=Sum("quantity"))["total"] or 0
         if quantity < held:
             raise ValidationError("Stock cannot be reduced below active reservations. Reconcile affected orders first.")
         row.quantity_on_hand = quantity

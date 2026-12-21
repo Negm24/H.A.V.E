@@ -88,7 +88,7 @@ def submit_order_action(*, actor, order_id, action, action_id):
         return _action(actor=actor, target_type="order", target_id=order_id, action=action, action_id=action_id)[0]
     if action == "cancel" and order.status == "COMPLETED":
         raise AuthError("Completed orders cannot be cancelled.", 409)
-    if action == "retry-receipt" and not Receipt.objects.filter(order=order).exists():
+    if action == "retry-receipt" and (not order.email_receipt_to or not Receipt.objects.filter(order=order).exists()):
         raise AuthError("This order has no receipt to deliver.", 409)
     if action == "reconcile" and not order.payments.filter(operation="CAPTURE").exists():
         raise AuthError("This order has no payment attempt to reconcile.", 409)

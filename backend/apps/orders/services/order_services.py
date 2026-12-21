@@ -22,6 +22,7 @@ from django.utils import timezone
 from apps.accounts.security.errors import AuthError
 from apps.catalogue.models import Product, ProductBatch
 from apps.orders.models import Order, OrderProduct, Receipt, StockReservation
+from apps.orders.services.cart_cleanup import clear_paid_cart
 from apps.orders.services.printing_services import print_receipt_stub
 from apps.terminals.models import Terminal, TerminalSlot, TerminalStock
 
@@ -69,19 +70,23 @@ def _existing_order(key, fingerprint):
     return order
 
 
-def _locked_inventory(terminal, product_ids):
+def _locked_inventory(terminal, product_ids, *, lock=True):
     """Use the same slot-first ordering as every inventory writer."""
-    current = Terminal.objects.select_for_update().get(pk=terminal.pk)
-    terminal.is_disabled = current.is_disabled
-    slots = list(TerminalSlot.objects.select_for_update().filter(
+    if lock:
+        current = Terminal.objects.select_for_update().get(pk=terminal.pk)
+        terminal.is_disabled = current.is_disabled
+    slot_query = TerminalSlot.objects.filter(
         terminal=terminal, product_id__in=product_ids,
-    ).order_by("pk"))
+    ).order_by("pk")
+    slots = list(slot_query.select_for_update() if lock else slot_query)
     stock_query = TerminalStock.objects.filter(terminal_slot_id__in=[slot.pk for slot in slots])
     # set_stock() takes slot -> batch -> stock; maintain that ordering here too.
-    list(ProductBatch.objects.select_for_update().filter(
-        pk__in=stock_query.values("batch_id"),
-    ).order_by("pk"))
-    stocks = list(stock_query.select_for_update().select_related("batch").order_by("pk"))
+    if lock:
+        list(ProductBatch.objects.select_for_update().filter(
+            pk__in=stock_query.values("batch_id"),
+        ).order_by("pk"))
+        stock_query = stock_query.select_for_update()
+    stocks = list(stock_query.select_related("batch").order_by("pk"))
     return {slot.pk: slot for slot in slots}, stocks
 
 
@@ -95,10 +100,11 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
     """
     items = _items(items)
     email = str(email or "").strip()
-    try:
-        validate_email(email)
-    except ValidationError:
-        raise AuthError("A valid receipt email address is required.", 400) from None
+    if email or customer or channel != "TERMINAL" or not (print_requested and settings.GUEST_PRINT_ONLY_CHECKOUT):
+        try:
+            validate_email(email)
+        except ValidationError:
+            raise AuthError("A valid receipt email address is required.", 400) from None
     if len(email) > 254 or language not in ("en", "ar") or not isinstance(print_requested, bool):
         raise AuthError("Invalid checkout preferences.", 400)
     if (channel not in Order.Channel.values or (channel == Order.Channel.HUB and customer is None)
@@ -139,15 +145,23 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
             if prevent_duplicate_checkout:
                 # The Terminal row serializes both apps' checkout creation.
                 # Never let a new idempotency key bypass an unfinished attempt.
-                active = Order.objects.filter(terminal=current_terminal, customer=customer,
-                    paid_at__isnull=True, status__in=[Order.Status.PENDING, Order.Status.REVIEW_REQUIRED])
+                checkout_orders = Order.objects.filter(terminal=current_terminal, customer=customer)
                 if customer is None:
-                    active = active.filter(terminal_session_id=terminal_session_id)
+                    checkout_orders = checkout_orders.filter(terminal_session_id=terminal_session_id)
+                active = checkout_orders.filter(
+                    paid_at__isnull=True, status__in=[Order.Status.PENDING, Order.Status.REVIEW_REQUIRED])
                 unfinished = active.order_by("created_at", "pk").first()
                 if unfinished:
                     from apps.orders.services.errors import CheckoutConflict
                     raise CheckoutConflict("An unfinished checkout already exists. Continue or cancel it before starting another purchase.",
                         "CHECKOUT_EXISTS", unfinished.pk)
+                if not prescription_selection:
+                    # Payment may have committed while the exact snapshot is
+                    # still visible in Redis. Return that paid order on retry.
+                    paid = checkout_orders.filter(paid_at__isnull=False, cart_version=cart_version).exclude(
+                        status=Order.Status.CANCELLED).order_by("-paid_at", "-pk").first()
+                    if paid:
+                        return paid
             from apps.prescriptions.customer_services import lock_selection
             prescribed = lock_selection(customer, prescription_selection, items)
             products = {row.pk: row for row in Product.objects.select_for_update(of=("self",)).filter(
@@ -175,9 +189,9 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
             for row in stock:
                 slot_totals[row.terminal_slot_id] += row.quantity_on_hand
             reserved = dict(StockReservation.objects.filter(status=StockReservation.Status.ACTIVE,
-                order_product__terminal_stock_id__in=[row.pk for row in stock])
-                .values("order_product__terminal_stock_id").annotate(total=Sum("quantity"))
-                .values_list("order_product__terminal_stock_id", "total"))
+                stock_id__in=[row.pk for row in stock])
+                .values("stock_id").annotate(total=Sum("quantity"))
+                .values_list("stock_id", "total"))
             allocations = []
             today = expiry_today()
             expired_slots = {row.terminal_slot_id for row in stock if row.quantity_on_hand > 0 and batches[row.batch_id].expiry_date < today}
@@ -201,6 +215,9 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
             subtotal = sum((products[pk].price * quantity for pk, quantity in items.items()), Decimal("0.00"))
             if not Decimal("0.00") < subtotal <= Decimal("9999999999.99"):
                 raise AuthError("The checkout amount is outside the supported range.", 400)
+            if channel == Order.Channel.HUB:
+                from apps.observability.frontend_maintenance import App, guard_entry
+                guard_entry(App.HUB)
             order = Order.objects.create(terminal=current_terminal, customer=customer, channel=channel,
                 collection_required=channel == Order.Channel.HUB,
                 subtotal=subtotal, customer_payable_amount=subtotal, email_receipt_to=email,
@@ -218,7 +235,7 @@ def reserve_order(*, terminal, items, cart_version, email, channel, idempotency_
                     category_name_snapshot=product.category.name_en,
                     pack_description_snapshot=product.pack_description, unit_price=product.price,
                     quantity_requested=quantity, line_total=product.price * quantity)
-                StockReservation.objects.create(order_product=line, quantity=quantity, expires_at=order.expires_at)
+                StockReservation.objects.create(order_product=line, stock=row, quantity=quantity, expires_at=order.expires_at)
             return order
     except IntegrityError:
         # A cross-Terminal retry can race on the unique checkout key. Inspect
@@ -251,7 +268,8 @@ def _receipt(order):
             "quantity": line.quantity_requested, "unit_price": _money(line.unit_price),
             "line_total": _money(line.line_total)} for line in order.items.all()],
     }
-    return Receipt.objects.create(order=order, receipt_snapshot=snapshot, next_email_at=now)
+    return Receipt.objects.create(order=order, receipt_snapshot=snapshot,
+        next_email_at=now if order.email_receipt_to else None)
 
 
 @transaction.atomic
@@ -275,11 +293,16 @@ def mark_paid(order_id, amount=None):
     order.paid_at = now
     order.payment_uncertain = False
     if order.collection_required and order.status != Order.Status.CANCELLED:
-        order.collection_deadline = now + timedelta(seconds=getattr(settings, "ORDER_COLLECTION_SECONDS", 86400))
-        StockReservation.objects.filter(order_product__order=order, status=StockReservation.Status.ACTIVE).update(expires_at=order.collection_deadline)
-    order.save(update_fields=["total_paid", "paid_at", "payment_uncertain", "collection_deadline", "status"])
+        from .collection_services import set_collection_dates
+        set_collection_dates(order)
+    order.save(update_fields=["total_paid", "paid_at", "payment_uncertain", "collection_deadline",
+                              "collection_reserved_until", "collection_reservation_seconds", "status"])
     if order.collection_required or order.status == Order.Status.CANCELLED:
         _receipt(order)
+    if order.status != Order.Status.CANCELLED and order.cart_cleanup_completed_at is None:
+        # Payment is durable before Redis is touched. The worker retries any
+        # cleanup that fails or does not run after the commit.
+        transaction.on_commit(lambda: clear_paid_cart(order.pk), robust=True)
     return order
 
 
@@ -305,6 +328,8 @@ def cancel_order(order_id, reason="CUSTOMER_CANCELLED", *, definitive_unpaid=Fal
     order = Order.objects.select_for_update().get(pk=order_id)
     if order.status == Order.Status.DISPENSING:
         raise AuthError("Dispensing is in progress. Wait for its confirmed outcome.", 409)
+    if order.collection_reserved_until and order.status == Order.Status.REVIEW_REQUIRED:
+        raise AuthError("Collection requires review before cancellation.", 409)
     if order.payment_uncertain and not order.paid_at and not definitive_unpaid:
         raise AuthError("Payment is still being checked; the order cannot be cancelled yet.", 409)
     if definitive_unpaid:
@@ -319,6 +344,8 @@ def fulfil_order(order_id, *, terminal=None):
     problem = None
     with transaction.atomic():
         order = Order.objects.select_for_update(of=("self",)).select_related("terminal").get(pk=order_id)
+        if order.collection_reserved_until:
+            raise AuthError("Confirm the packs available at this Terminal before collection.", 409)
         if terminal is not None and order.terminal_id != terminal.pk:
             raise AuthError("Collect this order from its selected Terminal.", 403)
         if order.status == Order.Status.COMPLETED:
@@ -351,8 +378,8 @@ def fulfil_order(order_id, *, terminal=None):
             for row in stocks.values():
                 slot_totals[row.terminal_slot_id] += row.quantity_on_hand
             reserved = dict(StockReservation.objects.filter(status=StockReservation.Status.ACTIVE,
-                order_product__terminal_stock_id__in=stocks).values("order_product__terminal_stock_id")
-                .annotate(total=Sum("quantity")).values_list("order_product__terminal_stock_id", "total"))
+                stock_id__in=stocks).values("stock_id")
+                .annotate(total=Sum("quantity")).values_list("stock_id", "total"))
             for line in lines:
                 row, reservation = stocks.get(line.terminal_stock_id), active.get(line.pk)
                 if (order.terminal.is_disabled or row is None or reservation is None
@@ -421,6 +448,8 @@ def expire_orders(*, now=None):
             order = Order.objects.select_for_update().get(pk=order_id)
             if order.status not in (Order.Status.PENDING, Order.Status.REVIEW_REQUIRED):
                 continue
+            if order.collection_reserved_until and order.status == Order.Status.REVIEW_REQUIRED:
+                continue
             collection_expired = order.paid_at and order.collection_deadline and order.collection_deadline <= now
             checkout_expired = (order.status == Order.Status.PENDING and not order.paid_at
                 and not order.payment_uncertain and order.expires_at <= now)
@@ -433,7 +462,23 @@ def expire_orders(*, now=None):
 def _expirable(now):
     from django.db.models import Q
     return (Q(paid_at__isnull=False, collection_deadline__lte=now)
+            & (Q(status=Order.Status.PENDING) | Q(collection_reserved_until__isnull=True))
             | Q(status=Order.Status.PENDING, paid_at__isnull=True, payment_uncertain=False, expires_at__lte=now))
+
+
+def order_payment_presentation(order, payment_status, has_checkout, now):
+    if order.paid_at:
+        payment_state = "PAID"
+    elif order.status == Order.Status.CANCELLED:
+        payment_state = "EXPIRED" if order.cancellation_reason == "CHECKOUT_EXPIRED" else "FAILED"
+    elif order.status == Order.Status.REVIEW_REQUIRED or order.expires_at <= now or (payment_status and not has_checkout):
+        payment_state = "CHECKING_PAYMENT"
+    else:
+        payment_state = "AWAITING_PAYMENT"
+    can_resume = bool(payment_state == "AWAITING_PAYMENT" and has_checkout
+        and payment_status not in ("SUCCEEDED", "FAILED") and not order.terminal.maintenance_enabled
+        and not order.terminal.is_disabled)
+    return payment_state, can_resume
 
 
 def order_data(order):
@@ -441,24 +486,22 @@ def order_data(order):
     receipt = getattr(order, "receipt", None)
     stamp = lambda value: value.isoformat() if value else None
     payment = order.payments.filter(operation="CAPTURE").first()
-    if order.paid_at:
-        payment_state = "PAID"
-    elif order.status == Order.Status.CANCELLED:
-        payment_state = "EXPIRED" if order.cancellation_reason == "CHECKOUT_EXPIRED" else "FAILED"
-    elif order.status == Order.Status.REVIEW_REQUIRED or order.expires_at <= timezone.now() or (payment and not payment.checkout_url):
-        payment_state = "CHECKING_PAYMENT"
-    else:
-        payment_state = "AWAITING_PAYMENT"
+    now = timezone.now()
+    payment_state, can_resume = order_payment_presentation(
+        order, payment.status if payment else None, bool(payment and payment.checkout_url), now)
+    reserved_packs = 0
+    if order.collection_reserved_until and order.collection_reserved_until > now and order.status == Order.Status.PENDING:
+        reserved_packs = StockReservation.objects.filter(order_product__order=order, status="ACTIVE",
+            expires_at__gt=now).aggregate(total=Sum("quantity"))["total"] or 0
     return {
         "id": str(order.pk), "order_number": order.order_number, "status": order.status,
         "channel": order.channel, "customer_id": order.customer_id,
         "collection_required": order.collection_required, "payment_state": payment_state,
         "cart_preserved": order.cart_preserved,
-        "can_resume": bool(payment_state == "AWAITING_PAYMENT" and payment and payment.checkout_url
-            and payment.status not in ("SUCCEEDED", "FAILED") and not order.terminal.maintenance_enabled
-            and not order.terminal.is_disabled),
+        "can_resume": can_resume,
         "terminal": {"serial_number": order.terminal_id, "display_name": order.terminal.display_name,
-            "address_en": order.terminal.address_en, "address_ar": order.terminal.address_ar},
+            "address_en": order.terminal.address_en, "address_ar": order.terminal.address_ar,
+            "latitude": str(order.terminal.latitude), "longitude": str(order.terminal.longitude)},
         "currency": order.currency, "subtotal": _money(order.subtotal),
         "total": _money(order.customer_payable_amount), "customer_payable_amount": _money(order.customer_payable_amount),
         "total_paid": _money(order.total_paid), "total_refunded": _money(order.total_refunded),
@@ -466,11 +509,24 @@ def order_data(order):
         "print_requested": order.print_requested, "created_at": stamp(order.created_at),
         "expires_at": stamp(order.expires_at), "paid_at": stamp(order.paid_at),
         "collection_deadline": stamp(order.collection_deadline), "completed_at": stamp(order.completed_at),
+        "collection_reserved_until": stamp(order.collection_reserved_until),
+        "reserved_pack_count": reserved_packs,
+        "remaining_pack_count": sum(line.quantity_requested - line.quantity_dispensed - line.quantity_refunded
+            for line in order.items.all()) if order.status != "CANCELLED" else 0,
+        "uncollected_amount": (_money(sum((line.quantity_requested - line.quantity_dispensed) * line.unit_price
+            for line in order.items.all())) if order.collection_reserved_until else None),
+        "pickup_locations": ([{"id": pickup.pk, "terminal_name": pickup.terminal.display_name,
+            "terminal_serial": pickup.terminal_id, "confirmed_at": pickup.confirmed_at, "pack_count": pickup.pack_count,
+            "items": [{"line_id": allocation.order_product_id, "stock_id": allocation.stock_id,
+                "quantity": allocation.quantity} for allocation in pickup.allocations.all()]}
+            for pickup in order.collections.select_related("terminal").prefetch_related("allocations")
+            .annotate(pack_count=Sum("allocations__quantity")).order_by("confirmed_at", "pk")]
+            if order.collection_reserved_until else []),
         "cancellation_reason": order.cancellation_reason, "simulated": True,
         "items": [{"id": line.pk, "product_id": line.product_id, "name_en": line.product_name_en_snapshot,
             "name_ar": line.product_name_ar_snapshot, "pack_description": line.pack_description_snapshot,
             "unit_price": _money(line.unit_price), "quantity_requested": line.quantity_requested,
-            "quantity_dispensed": line.quantity_dispensed, "line_total": _money(line.line_total),
+            "quantity_dispensed": line.quantity_dispensed, "quantity_refunded": line.quantity_refunded, "line_total": _money(line.line_total),
             "dispense_status": line.dispense_status} for line in order.items.all()],
         "receipt": {"id": str(receipt.pk), "receipt_number": receipt.receipt_number,
             "issued_at": stamp(receipt.issued_at), "snapshot": receipt.receipt_snapshot,

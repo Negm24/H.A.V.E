@@ -1,3 +1,4 @@
+import { HostedPayment } from '../features/orders/components/HostedPayment'
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom'
 import { useLayoutEffect } from 'react'
 import { SessionProvider } from '../features/session/hooks/use-session'
@@ -22,5 +23,5 @@ function SimulatorLocation({ id }: { id?: string }) {
 }
 
 export default function App({ simulatorId }: { simulatorId?: string }) {
-  return <SessionProvider><CatalogueProvider><CollectionSummaryProvider><CheckoutAttemptProvider><BrowserRouter><SimulatorLocation id={simulatorId} /><TerminalAvailability><AppRoutes /></TerminalAvailability></BrowserRouter></CheckoutAttemptProvider></CollectionSummaryProvider></CatalogueProvider></SessionProvider>
+  return <SessionProvider><CatalogueProvider><CollectionSummaryProvider><CheckoutAttemptProvider><BrowserRouter><SimulatorLocation id={simulatorId} /><TerminalAvailability><AppRoutes /><HostedPayment /></TerminalAvailability></BrowserRouter></CheckoutAttemptProvider></CollectionSummaryProvider></CatalogueProvider></SessionProvider>
 }

@@ -2,16 +2,17 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from apps.accounts.api.views.shared_views import CustomerSessionView, ERRORS
+from apps.accounts.api.serializers.shared_serializers import ErrorOutputSerializer
 from apps.accounts.security.authentication import HubAuthentication
 from apps.accounts.security.errors import AuthError
 from apps.orders.models import Order
 from apps.payments.models import PaymentTransaction
 from apps.payments.security.webhook import verify_webhook
-from apps.payments.services.kashier_services import saved_cards
+from apps.payments.services.kashier_services import remove_saved_card, saved_cards
 from apps.payments.services.payment_services import payment_return_destination
 from ..serializers.payment_serializers import SavedCardsOutputSerializer, WebhookInputSerializer
 
@@ -24,6 +25,18 @@ class SavedCardsView(CustomerSessionView):
     def get(self, request):
         return Response({"cards": saved_cards(request.user.customer),
             "setup_message": "Save your first card during a Hub purchase on Kashier's secure checkout. CVV/OTP may still be required."})
+
+
+class SavedCardRemovalView(CustomerSessionView):
+    authentication_classes = [HubAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=["Hub · Payments"],
+                   parameters=[OpenApiParameter("card_id", str, OpenApiParameter.PATH, pattern=r"^[0-9a-f]{64}$")],
+                   responses={204: None, 404: ErrorOutputSerializer, **ERRORS})
+    def delete(self, request, card_id):
+        remove_saved_card(request.user.customer, card_id)
+        return Response(status=204)
 
 
 class KashierWebhookView(CustomerSessionView):

@@ -1,3 +1,4 @@
+import { AppBrand, BrandLoading, ErrorPage } from "@have/shared/brand";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@have/shared/i18n";
 import { useScreenReady } from "@have/shared/telemetry/react";
@@ -70,8 +71,8 @@ function AdvisorApp() {
   );
   if (status === "loading")
     return (
-      <div className="advisor-loading" role="status">
-        {t("loading")}
+      <div className="advisor-loading">
+        <BrandLoading>{t("loading")}</BrandLoading>
       </div>
     );
   if (status !== "authenticated")
@@ -88,11 +89,7 @@ function AdvisorApp() {
       </a>
       <aside className="advisor-sidebar">
         <div className="advisor-brand">
-          <span className="advisor-brand-mark">H⁺</span>
-          <div>
-            <strong>H.A.V.E</strong>
-            <small>{t("advisor")}</small>
-          </div>
+          <AppBrand name={t("advisor")} />
           <button ref={controlsButton} type="button" className="advisor-mobile-account" aria-label={t('workspaceControls')} aria-expanded={controlsOpen} aria-controls="advisor-workspace-controls" onClick={() => setControlsOpen(value => !value)}>
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
           </button>
@@ -176,6 +173,9 @@ function AdvisorApp() {
 }
 
 export default function App() {
+  if (!['/advisor', '/advisor/'].includes(window.location.pathname)) {
+    return <ErrorPage app="advisor" kind="missing" recover={() => window.location.replace(import.meta.env.BASE_URL)} />;
+  }
   return (
     <AdvisorSessionProvider>
       <AdvisorApp />

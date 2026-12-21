@@ -57,6 +57,26 @@ async function upload(page: Page, kind: string) {
   await expect(page.locator('.advisor-document-card').filter({ has: page.getByRole('heading', { name: labels[kind], exact: true }) })).toHaveClass(/is-uploaded/);
 }
 
+test('registration validates Arabic details before advancing and preserves other entries', async ({ context, page }) => {
+  const state = await fixture(context)
+  await enter(page)
+  await fillDetails(page)
+  const name = page.locator('input[name="name_ar"]')
+  const address = page.locator('input[name="clinic_address_ar"]')
+  await name.fill('Fictional Doctor')
+  await address.fill('12 Example Road')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(name).toBeFocused()
+  await expect(name).toHaveAttribute('aria-invalid', 'true')
+  await expect(address).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('input[name="first_name"]')).toHaveValue(details.first_name)
+  expect(state.started).toEqual({})
+  await name.fill(details.name_ar)
+  await address.fill('١٢، شارع تجريبي')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByLabel('Phone number', { exact: true })).toBeVisible()
+})
+
 test('registration verifies contacts before documents and retries uncertain final submission with the same action ID', async ({ context, page }) => {
   const state = await fixture(context); state.loseSubmit = true;
   await enter(page); await fillDetails(page);

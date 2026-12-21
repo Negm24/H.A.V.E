@@ -27,7 +27,9 @@ body { font: 10pt/1.6 "Noto Sans Arabic", "Noto Sans", sans-serif; color: #25273
 .reference { position: running(reference); font-size: 8pt; color: #626778; padding-bottom: 4mm; }
 .letterhead { position:relative; border-bottom: 2pt solid #5d5294; padding-bottom: 4mm; margin-bottom: 4mm; }
 .platform-brand { position:absolute; top:-12mm; right:0; width:35mm; height:9.154mm; overflow:hidden; }
-.platform-brand img { position:absolute; width:129.231mm; height:77.538mm; max-width:none; max-height:none; left:-93.154mm; top:-59.769mm; }
+.platform-brand--capsule { width:auto; height:auto; display:flex; direction:ltr; align-items:center; gap:1.3mm; color:#232136; font-size:11pt; font-weight:bold; }
+.platform-brand--capsule img { width:8mm; height:8mm; }
+.platform-brand:not(.platform-brand--capsule) img { position:absolute; width:129.231mm; height:77.538mm; max-width:none; max-height:none; left:-93.154mm; top:-59.769mm; }
 .header-grid { display:table; width:100%; table-layout:fixed; }
 .header-grid > div { display:table-cell; vertical-align:top; overflow-wrap:anywhere; }
 .header-side {width:29%; font-size:7.5pt; line-height:1.5; white-space:pre-line;}
@@ -106,7 +108,15 @@ def _english_details(value):
     )
 
 
-def _html(snapshot, revoked):
+def _brand_uri(snapshot):
+    name = 'autopharm-mark-v1.png' if snapshot.get('brand_version') == 'capsule-v1' else 'autopharm-logo.png'
+    asset = Path(__file__).parent / 'assets' / name
+    if not asset.exists():
+        return ''
+    return 'data:image/png;base64,' + base64.b64encode(asset.read_bytes()).decode('ascii')
+
+
+def _html(snapshot, revoked, *, brand_uri=None):
     patient = snapshot.get("patient", {})
     doctor = snapshot.get("doctor", {})
     clinic = snapshot.get("clinic", {})
@@ -140,9 +150,13 @@ def _html(snapshot, revoked):
     font = (Path(__file__).parent / 'assets' / 'ArefRuqaa-Regular.ttf').read_bytes()
     font_uri = 'data:font/ttf;base64,' + base64.b64encode(font).decode('ascii')
     font_style = "@font-face {font-family:'Aref Ruqaa';src:url('" + font_uri + "')}"
-    brand_path = Path(__file__).parent / 'assets' / 'autopharm-logo.png'
-    brand = 'data:image/png;base64,' + base64.b64encode(brand_path.read_bytes()).decode('ascii') if brand_path.exists() else ''
-    brand_html = f'<div class="platform-brand"><img src="{brand}" alt=""></div>' if brand else ''
+    brand = _brand_uri(snapshot) if brand_uri is None else brand_uri
+    brand_html = ''
+    if brand:
+        if snapshot.get('brand_version') == 'capsule-v1':
+            brand_html = f'<div class="platform-brand platform-brand--capsule"><img src="{brand}" alt="">AutoPharm</div>'
+        else:
+            brand_html = f'<div class="platform-brand"><img src="{brand}" alt=""></div>'
 
     medicines = []
     for line in snapshot.get("lines", []):
@@ -196,8 +210,7 @@ def render_prescription_pdf(snapshot, *, revoked=False):
     """Return PDF bytes, preserving clinical text and final-page signature space."""
     allowed_logo = _logo(snapshot.get("letterhead", {}).get("logo_data_uri"))
     font_uri = 'data:font/ttf;base64,' + base64.b64encode((Path(__file__).parent / 'assets' / 'ArefRuqaa-Regular.ttf').read_bytes()).decode('ascii')
-    brand_path = Path(__file__).parent / 'assets' / 'autopharm-logo.png'
-    brand_uri = 'data:image/png;base64,' + base64.b64encode(brand_path.read_bytes()).decode('ascii') if brand_path.exists() else ''
+    brand_uri = _brand_uri(snapshot)
     permitted = {value for value in (allowed_logo, font_uri, brand_uri) if value}
 
 
@@ -211,7 +224,7 @@ def render_prescription_pdf(snapshot, *, revoked=False):
         raise ValueError("Prescription PDF resources must be embedded raster snapshots.")
 
     font_config = FontConfiguration()
-    main = HTML(string=_html(snapshot, revoked), url_fetcher=embedded_assets_only).write_pdf(font_config=font_config)
+    main = HTML(string=_html(snapshot, revoked, brand_uri=brand_uri), url_fetcher=embedded_assets_only).write_pdf(font_config=font_config)
     signature_html = '''<html lang="ar"><meta charset="utf-8"><style>
       @page {size:A4; margin:0} body {margin:0; font-family:"Noto Sans Arabic",sans-serif; color:#626778}
       .signature {position:fixed; bottom:25mm; left:18mm; width:64mm; border-top:1px solid #b6bdc9; padding-top:2mm; font-size:9pt; text-align:left}

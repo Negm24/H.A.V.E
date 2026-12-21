@@ -10,6 +10,7 @@ from apps.accounts.security.errors import AuthError
 from apps.accounts.security.tokens import token_hash
 from apps.catalogue.models import Category, Product, ProductBatch
 from apps.terminals.models import Terminal, TerminalSlot, TerminalStock
+from apps.terminals.models.terminal_slot import CABINET_COLUMNS, CABINET_ROWS, CABINET_SLOT_COUNT, DEFAULT_SLOT_CAPACITY
 from apps.terminals.services.inventory_services import set_stock
 from apps.orders.models import StockReservation
 from apps.operations.audit import record_activity
@@ -18,7 +19,7 @@ from .common import require_owner, require_revision, reason_text
 
 
 def reserved(row):
-    return StockReservation.objects.filter(status="ACTIVE", order_product__terminal_stock=row).aggregate(total=Sum("quantity"))["total"] or 0
+    return StockReservation.objects.filter(status="ACTIVE", stock=row).aggregate(total=Sum("quantity"))["total"] or 0
 
 
 def stock_data(row):
@@ -35,7 +36,7 @@ def write_record(*, actor, model, serializer_type, data, pk=None, revision=None)
     require_owner(actor)
     if model is TerminalSlot:
         if pk is None:
-            raise AuthError("A machine has exactly 24 fixed slots.", 405)
+            raise AuthError(f"A machine has exactly {CABINET_SLOT_COUNT} fixed slots.", 405)
         terminal_id = model.objects.values_list("terminal_id", flat=True).get(pk=pk) if pk else data.get("terminal_serial")
         Terminal.objects.select_for_update().get(pk=terminal_id)
     instance = model.objects.select_for_update().get(pk=pk) if pk is not None else None
@@ -56,7 +57,7 @@ def write_record(*, actor, model, serializer_type, data, pk=None, revision=None)
         if "terminal_id" in values and values["terminal_id"] != instance.terminal_id:
             raise AuthError("A slot cannot be moved to a different Kiosk.", 409)
         physical = instance.stock.aggregate(total=Sum("quantity_on_hand"))["total"] or 0
-        held = StockReservation.objects.filter(status="ACTIVE", order_product__terminal_stock__terminal_slot=instance).exists()
+        held = StockReservation.objects.filter(status="ACTIVE", stock__terminal_slot=instance).exists()
         if values.get("capacity", instance.capacity) < physical:
             raise AuthError("Capacity cannot be smaller than physical stock.", 409)
         if (values.get("product_id", instance.product_id) != instance.product_id and (physical or held)) or (values.get("is_enabled") is False and held):
@@ -81,9 +82,9 @@ def write_record(*, actor, model, serializer_type, data, pk=None, revision=None)
     record.save()
     if model is Terminal and instance is None:
         TerminalSlot.objects.bulk_create([
-            TerminalSlot(terminal=record, slot_code=f"{chr(65+row)}{column+1}", capacity=20,
+            TerminalSlot(terminal=record, slot_code=f"{chr(65+row)}{column+1}", capacity=DEFAULT_SLOT_CAPACITY,
                          cabinet_row=row+1, cabinet_column=column+1)
-            for row in range(4) for column in range(6)
+            for row in range(CABINET_ROWS) for column in range(CABINET_COLUMNS)
         ])
         record.layout_confirmed = True
         record.save(update_fields=["layout_confirmed"])

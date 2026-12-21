@@ -14,8 +14,10 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
   let pinPhone = ''
   let epoch = 0
   let abort = new AbortController()
+  let payment = false
   let deadline = 0
   let maximum = 0
+  let originalMaximum = 0
   let lastActivity = -Infinity
   let trailing: ReturnType<typeof setTimeout> | undefined
   let interval: ReturnType<typeof setInterval> | undefined
@@ -39,6 +41,7 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
     abort = new AbortController()
     queue = Promise.resolve()
     token = ''
+    payment = false
     pinPhone = ''
     clearTimeout(trailing)
     trailing = undefined
@@ -77,7 +80,7 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
   }
 
   function adopt(result: TerminalSession, started?: number) {
-    if (started !== undefined) maximum = started + MAXIMUM_MS
+    if (started !== undefined) { maximum = started + MAXIMUM_MS; originalMaximum = maximum }
     if (result.session_token) token = result.session_token
     deadline = Math.min(now() + result.idle_expires_in * 1000, maximum)
     if (result.customer) publish({ phase: 'customer', customer: result.customer })
@@ -113,7 +116,7 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
   }
 
   function interact() {
-    if (!active()) return
+    if (!active() || payment) return
     if (!remaining()) return reset()
     const wait = ACTIVITY_GAP_MS - (now() - lastActivity)
     if (wait <= 0 && !state.busy) {
@@ -157,6 +160,14 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
   }
 
   return {
+    paymentTiming: (seconds: number | null) => {
+      payment = seconds !== null
+      if (seconds === null) { maximum = originalMaximum; deadline = Math.min(deadline, maximum) }
+      if (seconds !== null) { maximum = now() + seconds * 1000; deadline = maximum }
+      clearTimeout(trailing); trailing = undefined
+      publish({ remaining: remaining() })
+    },
+    isPayment: () => payment,
     preparePinLogin: (phone:string) => {pinPhone=phone},
     getPinPhone: () => pinPhone,
     clearPinPhone: () => {pinPhone=''},
@@ -235,6 +246,7 @@ export function createSessionController(api: Pick<typeof terminalApi, 'start' | 
       if (!result.session_token || result.session_expires_in <= 0) throw new Error('Invalid session continuation')
       // Server supplies only the original remaining lifetime; never restart 15m.
       maximum = now() + result.session_expires_in * 1000
+      originalMaximum = maximum
       adopt(result)
       lastActivity = now()
       publish({ phase: result.customer ? 'customer' : 'guest', customer: result.customer ?? null, language: result.language })

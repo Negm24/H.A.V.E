@@ -1,4 +1,4 @@
-"""Extend only the dedicated Admin fixture with 24 cabinet slots and external stock.
+"""Extend only the dedicated Admin fixture with cabinet slots and external stock.
 Run the existing acceptance fixture first. ADMIN_ACCEPTANCE_CLEANUP=true disables
 only this extension's product; no balances or movement history are deleted.
 """
@@ -8,6 +8,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from apps.catalogue.models import Product, ProductBatch
 from apps.terminals.models import Terminal, TerminalSlot
+from apps.terminals.models.terminal_slot import CABINET_SLOT_COUNT
 from apps.operations.models import ExternalStock
 
 if not str(connection.settings_dict["NAME"]).startswith("test_"):
@@ -30,6 +31,6 @@ with transaction.atomic():
         ExternalStock.objects.get_or_create(batch=batch, defaults={'quantity':50})
         first_batch = original.batches.first() if hasattr(original,'batches') else ProductBatch.objects.filter(product=original).first()
         ExternalStock.objects.get_or_create(batch=first_batch, defaults={'quantity':50})
-        for index in range(2,25):
+        for index in range(2, CABINET_SLOT_COUNT + 1):
             TerminalSlot.objects.get_or_create(terminal=terminal, slot_code=f'ACCEPT-{index:02}',defaults={'product':original,'capacity':20})
-        print('Admin redesign fixture ready: 24 slots and two external batch balances.')
+        print(f'Admin redesign fixture ready: {CABINET_SLOT_COUNT} slots and two external batch balances.')

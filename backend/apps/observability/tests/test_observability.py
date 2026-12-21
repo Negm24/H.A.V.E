@@ -105,13 +105,47 @@ class ObservabilityTests(SessionFixtures, TestCase):
         self.assertEqual(self.agent.post("/internal/host-agent/heartbeat/", self.sample(), format="json").status_code, 200)
         self.assertEqual(self.admin.get("/api/v1/owner/technical/resources/").json()["freshness"], "live")
 
+    def test_cached_container_readings_update_live_status_without_counting_as_new_samples(self):
+        service = self.sample()["containers"][0]["service"]
+        endpoint = "/internal/host-agent/heartbeat/"
+        self.assertEqual(self.agent.post(endpoint, self.sample(), format="json").status_code, 200)
+        measurement = MetricBucket.objects.get(app="resources", route=service, metric="resource.cpu_percent")
+        initial_count = measurement.count
+        body = {**self.sample(), "container_stats_sampled": False}
+        body["containers"][0]["state"] = "restarting"
+        self.assertEqual(self.agent.post(endpoint, body, format="json").status_code, 200)
+        self.assertEqual(next(row for row in services.service_rows() if row["service"] == service)["state"], "restarting")
+        self.assertEqual(sum(MetricBucket.objects.filter(app="resources", route=service, metric="resource.cpu_percent")
+                             .values_list("count", flat=True)), initial_count)
+        self.assertFalse(HostState.objects.get(pk="local").payload["container_stats_sampled"])
+
+    def test_both_admin_views_discover_new_and_stopped_containers(self):
+        root = "/api/v1/owner/technical/"
+        sample = self.sample()
+        template = sample["containers"][0]
+        for name in ("frontend-gateway", "operations-observer", "new-probe"):
+            sample["containers"].append({**template, "service": name, "container": f"autopharm-{name}-1"})
+        sample["containers"].append({**template, "service": "new-probe", "container": "autopharm-new-probe-2"})
+        for state in ("running", "exited"):
+            sample["containers"][-1]["state"] = state
+            self.assertEqual(self.agent.post("/internal/host-agent/heartbeat/", sample, format="json").status_code, 200)
+            for view in ("summary/", "system/"):
+                rows = self.admin.get(root + view).json()["services"]
+                self.assertEqual(len(rows), len(services.SERVICES) + 4)
+                observed = {row["id"]: row for row in rows}
+                self.assertEqual(len(observed), len(rows))
+                self.assertEqual(observed["autopharm-new-probe-2"]["state"], state)
+                self.assertEqual(observed["autopharm-new-probe-1"]["cpu_percent"], 1.5)
+                self.assertFalse(observed["autopharm-frontend-gateway-1"]["manageable"])
+                self.assertIn("autopharm-operations-observer-1", observed)
+
     def test_resource_storage_has_age_and_count_bounds_and_rejects_private_payloads(self):
         key = auth_key("observability:resources")
         old = timezone.now().timestamp() - 1000
         self.redis.zadd(key, {json.dumps({"old": True}): old})
-        self.redis.zadd(key, {json.dumps({"sequence": n}): old + 200 + n for n in range(200)})
+        self.redis.zadd(key, {json.dumps({"sequence": n}): old + 200 + n for n in range(400)})
         services.accept_heartbeat(self.sample())
-        self.assertEqual(self.redis.zcard(key), 180)
+        self.assertEqual(self.redis.zcard(key), services.LIVE_RESOURCE_LIMIT)
         self.assertIsNone(self.redis.zscore(key, json.dumps({"old": True})))
         self.assertGreater(self.redis.ttl(key), 0)
         self.assertTrue(MetricBucket.objects.filter(app="resources", route="host", metric="resource.cpu_percent").exists())
@@ -125,7 +159,7 @@ class ObservabilityTests(SessionFixtures, TestCase):
         data = self.admin.get("/api/v1/owner/technical/resources/").json()
         self.assertEqual((data["freshness"], data["observed_at"], data["samples"]), ("missing", None, []))
         self.live_host()
-        HostState.objects.update(observed_at=timezone.now() - timedelta(seconds=25))
+        HostState.objects.update(observed_at=timezone.now() - timedelta(seconds=46))
         self.assertFalse(services.preview("advisor", "restart")["eligible"])
         self.assertEqual(services.service_rows()[0]["state"], "unknown")
         self.assertEqual(self.admin.get("/api/v1/owner/technical/resources/").json()["freshness"], "stale")

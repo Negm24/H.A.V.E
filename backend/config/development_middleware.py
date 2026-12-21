@@ -2,6 +2,7 @@
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.core.handlers.asgi import ASGIRequest
 from django.http import JsonResponse
 
 
@@ -15,7 +16,10 @@ class DevelopmentHttpsMiddleware:
         if public:
             if request.META.get("HTTP_X_HAVE_FORWARDED_PROTO") != "https":
                 return JsonResponse({"detail": "Use the configured HTTPS application."}, status=400)
-            request.META["wsgi.url_scheme"] = "https"
+            if isinstance(request, ASGIRequest):
+                request.scope = {**request.scope, "scheme": "https"}
+            else:
+                request.META["wsgi.url_scheme"] = "https"
         response = self.get_response(request)
         if public:
             for cookie in response.cookies.values():

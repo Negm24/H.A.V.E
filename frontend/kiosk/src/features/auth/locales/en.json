@@ -1,5 +1,5 @@
 {
-  "title": "Sign in", "phone": "Egyptian phone number", "pin": "Four-digit PIN", "enterPin": "Enter PIN", "changePhone": "Change number",
+  "title": "Sign in", "phone": "Egyptian phone number", "pin": "Four-digit PIN", "enterPin": "Enter PIN", "changePhone": "Change number", "retrySignIn": "Try again",
   "signIn": "Sign in", "signingIn": "Signing in…", "phoneInvalid": "Enter a valid Egyptian mobile number.", "pinInvalid": "Enter four digits.",
   "hubHelp": "Create an account or reset your PIN in H.A.V.E Hub.", "keypad": "Numeric keypad", "clear": "Clear", "backspace": "Delete last digit",
   "qrAlternative": "Or sign in with H.A.V.E Hub QR code",

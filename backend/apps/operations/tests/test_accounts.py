@@ -1,16 +1,21 @@
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 import time
+from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.accounts.models import Doctor, RefreshToken
+from apps.accounts.middlewares import owner_session_middleware
 from apps.accounts.security.errors import AuthError
 from apps.accounts.services.doctor_services.registration import create_doctor_account, _reopen_rejected_doctor
 from apps.accounts.services.owner_services.doctor_review import approve_doctor, reject_doctor
 from apps.operations.models import ActivityEntry, OwnerAction
 from apps.operations.services.actions import account_action
+from apps.observability import host_signals
+from apps.observability.host_socket import dispatch
 from .helpers import OperationsFixtures
 
 
@@ -50,6 +55,28 @@ class AccountAndSessionTests(OperationsFixtures, TestCase):
         session["owner_last_activity_at"] = time.time() - 601
         session.save()
         self.assertEqual(self.admin_post("session/activity/", {}).status_code, 403)
+
+    def test_live_metrics_and_agent_snapshots_cannot_extend_owner_idle_deadline(self):
+        started = int(time.time())
+        current = started + 595
+        session = self.admin.session
+        session.update({"owner_started_at": started, "owner_last_activity_at": started})
+        session.save()
+        suffix = "technical/live-view/"
+        viewer_id = str(uuid4())
+        payload = {"host": {"cpu_percent": 25, "memory_percent": 50,
+                            "memory_used_bytes": 512, "memory_total_bytes": 1024}, "containers": []}
+        with patch.object(owner_session_middleware, "time", SimpleNamespace(time=lambda: current)), \
+                patch.object(timezone, "now", side_effect=lambda: timezone.datetime.fromtimestamp(current, dt_timezone.utc)):
+            for action in ("open", "renew"):
+                self.assertEqual(self.admin_post(suffix, {"viewer_id": viewer_id, "action": action}).status_code, 204)
+                self.assertEqual(self.admin.get("/api/v1/owner/" + suffix).status_code, 200)
+                dispatch({"id": 1, "op": "heartbeat", "body": payload})
+                self.assertEqual(self.admin.session["owner_last_activity_at"], started)
+            self.assertTrue(host_signals.viewers_active())
+            current = started + 600
+            self.assertFalse(host_signals.viewers_active())
+            self.assertEqual(self.admin.get("/api/v1/owner/" + suffix).status_code, 403)
 
     def test_activity_is_throttled_and_cannot_extend_absolute_deadline(self):
         first = self.admin_post("session/activity/", {}).json()

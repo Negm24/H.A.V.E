@@ -1,3 +1,4 @@
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -16,6 +17,8 @@ class AvailabilityOutputSerializer(serializers.Serializer):
     last_seen_at = serializers.DateTimeField(allow_null=True)
     unavailable_reason = serializers.CharField(allow_null=True)
     observed_at = serializers.DateTimeField(required=False)
+    continues_during_maintenance = serializers.BooleanField(allow_null=True, required=False)
+    guest_print_only_checkout = serializers.BooleanField(required=False)
 
 
 class HeartbeatInputSerializer(StrictInputSerializer):
@@ -29,7 +32,10 @@ class TerminalAvailabilityView(CustomerSessionView):
 
     @extend_schema(tags=["Terminal · Availability"], responses=AvailabilityOutputSerializer)
     def get(self, request):
-        return Response(availability_data(request.auth["terminal"]))
+        from apps.observability.frontend_maintenance import kiosk_continues
+        terminal = request.auth["terminal"]
+        return Response({**availability_data(terminal), "continues_during_maintenance": kiosk_continues(terminal),
+            "guest_print_only_checkout": settings.GUEST_PRINT_ONLY_CHECKOUT})
 
 
 class TerminalHeartbeatView(TerminalAvailabilityView):

@@ -31,7 +31,17 @@ function retryDelay(value: string | null): number | null {
 
 // Same-origin API only. No implicit refresh, retries, token storage, or device headers.
 // Each future endpoint wrapper explicitly chooses its app's authentication policy.
+let pendingWrites = 0
+export function hasPendingWrites() { return pendingWrites > 0 }
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const write = options.method !== undefined && options.method !== 'GET'
+  if (write) pendingWrites++
+  try { return await send<T>(path, options) }
+  finally { if (write) pendingWrites-- }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   if (!path.startsWith('/api/') || path.includes('..') || path.includes('\\')) {
     throw new Error('Use an absolute /api/ path on this app origin.')
   }

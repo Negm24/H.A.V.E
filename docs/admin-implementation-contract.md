@@ -130,7 +130,7 @@ address appears beneath the cabinet instead of an illustration caption. The illu
 does not claim current stock or peripheral health. Cards stack on phones.
 Catalogue tab changes clear both visible and submitted search text.
 
-Inventory opens on a selected machine with exactly six columns and four rows.
+Inventory opens on a selected machine with five columns and five rows.
 Each slot shows product image, name/strength, physical packs and actual capacity.
 Reserved packs form an orange portion of the fill bar. Empty slots show Empty.
 The desktop right-hand panel searches external medicines grouped by product,
@@ -154,11 +154,11 @@ packs; only an empty slot with no allocations can receive a different product.
 Movements are atomic, idempotent and revision checked. Product and image editing
 remain available from an occupied slot's details through Catalogue controls.
 
-Keep Mark I's confirmed24 positions and use EG-001 through EG-024 for Mark II.
-Return extra seeded stock by batch to external inventory, conserving totals, and
-retain referenced excess rows as historical records. New machines receive24 fixed
-positions with configurable capacity. Owner slot creation/rearrangement is removed.
-Before live reconciliation, back up and preview all affected quantities. Archive
+The earlier reconciliation kept Mark I's original 24 slots and EG-001 through
+EG-024 for Mark II. The 5×5 migration keeps those slot records in sequence and adds
+an empty E5. Retired slot records remain available for history. New machines receive
+25 fixed positions with configurable capacity. Owner slot creation and rearrangement
+are unavailable. Before any further reconciliation, back up and preview all quantities. Archive
 fixture movement evidence then delete ADMIN-ACCEPTANCE-ONLY and ADMIN-REDESIGN-ONLY
 products and their isolated fixture dependencies after checking order references.
 Future tests use isolated databases and existing medicine-style records.
@@ -181,7 +181,7 @@ Technical has four tabs in order: **Health**, **Usage**, **Incidents**, and **Se
 
 **Service Controls.** Keep the current service list, permitted actions, eligibility checks, and confirmation flow. Show the last action, its timestamp, its confirmed or unconfirmed outcome, and a link to the existing job on each service row.
 
-**Review status.** The Owner approved implementation of the full redesign on 7 November 2026. The cabinet is six columns across four shelves with an Owner-confirmed suggested mapping. Cairo business weeks start Saturday. Service Controls includes the last-action link. Existing approved Catalogue, Doctors, Customers and Activity behavior remains the baseline.
+**Review status.** The Owner approved implementation of the full redesign on 7 November 2026. The cabinet now has five columns across five shelves. Existing slot IDs retain their order, and E5 is added empty. Cairo business weeks start Saturday. Service Controls includes the last-action link. Existing approved Catalogue, Doctors, Customers and Activity behavior remains the baseline.
 
 ## Redesign interface additions
 

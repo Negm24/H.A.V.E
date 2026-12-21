@@ -1,3 +1,6 @@
+import rxEn from './features/prescriptions/en.json'
+import rxAr from './features/prescriptions/ar.json'
+import { BrandErrorBoundary, installAppIcon } from '@have/shared/brand'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createAppI18n } from '@have/shared/i18n'
@@ -21,8 +24,11 @@ import catalogueAr from '@have/shared/i18n/catalogue/ar.json'
 const selectors = new URLSearchParams(window.location.search).getAll('terminal')
 const simulatorId = selectors.length ? (selectors.length === 1 && /^[a-f0-9]{32}$/.test(selectors[0]!) ? selectors[0] : 'invalid') : undefined
 configureTerminalSimulator(simulatorId)
+installAppIcon()
 initializeTelemetry('kiosk')
 const i18n = await createAppI18n('kiosk')
+i18n.addResourceBundle('en', 'prescriptions', rxEn)
+i18n.addResourceBundle('ar', 'prescriptions', rxAr)
 i18n.addResourceBundle('en', 'catalogue', catalogueEn)
 i18n.addResourceBundle('ar', 'catalogue', catalogueAr)
 i18n.addResourceBundle('en', 'orders', ordersEn)
@@ -33,4 +39,4 @@ for (const [namespace, en, ar] of [['session', sessionEn, sessionAr], ['auth', a
   i18n.addResourceBundle('en', namespace, en)
   i18n.addResourceBundle('ar', namespace, ar)
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><App simulatorId={simulatorId} /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><BrandErrorBoundary app="kiosk"><App simulatorId={simulatorId} /></BrandErrorBoundary></StrictMode>)

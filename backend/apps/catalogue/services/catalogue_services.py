@@ -19,29 +19,32 @@ def terminal_products(terminal=None):
     return products.distinct().order_by("id")
 
 
-def availability(terminal=None):
+def availability(terminal=None, *, by_terminal=False, product_ids=None):
     # Defensive read: direct SQL/admin mistakes must never make invalid stock sellable.
     slots = TerminalSlot.objects.filter(is_enabled=True, terminal__is_disabled=False, terminal__maintenance_enabled=False).exclude(pk__in=expired_slot_ids())
     if terminal is not None:
         slots = slots.filter(terminal=terminal)
+    if product_ids is not None:
+        slots = slots.filter(product_id__in=product_ids)
     valid_slots = slots.annotate(
         total=Sum("stock__quantity_on_hand"),
     ).filter(total__lte=F("capacity")).values("pk")
     rows = TerminalStock.objects.filter(
         terminal_slot_id__in=valid_slots, batch__expiry_date__gte=expiry_today(),
         batch__product_id=F("terminal_slot__product_id"),
-    ).values("id", "terminal_slot__product_id", "quantity_on_hand")
+    ).values("id", "terminal_slot__product_id", "terminal_slot__terminal_id", "quantity_on_hand")
     # A deadline alone does not release stock: an uncertain payment must be
     # reconciled before its reservation is explicitly released by Orders.
     from apps.orders.models import StockReservation
     reserved = dict(StockReservation.objects.filter(
         status=StockReservation.Status.ACTIVE,
-        order_product__terminal_stock_id__in=rows.values("id"),
-    ).values("order_product__terminal_stock_id").annotate(quantity=Sum("quantity"))
-        .values_list("order_product__terminal_stock_id", "quantity"))
+        stock_id__in=rows.values("id"),
+    ).values("stock_id").annotate(quantity=Sum("quantity"))
+        .values_list("stock_id", "quantity"))
     totals = Counter()
     for row in rows:
-        totals[row["terminal_slot__product_id"]] += max(0, row["quantity_on_hand"] - reserved.get(row["id"], 0))
+        key = (row["terminal_slot__terminal_id"], row["terminal_slot__product_id"]) if by_terminal else row["terminal_slot__product_id"]
+        totals[key] += max(0, row["quantity_on_hand"] - reserved.get(row["id"], 0))
     return dict(totals)
 
 

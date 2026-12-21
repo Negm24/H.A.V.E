@@ -21,21 +21,33 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from config.views import health
 from config.media import catalogue_image
 from apps.observability.api.urls import owner_urlpatterns as technical_urls, public_urlpatterns as telemetry_urls, internal_urlpatterns as host_agent_urls
+from apps.observability.maintenance_api import FrontendMaintenanceListView, FrontendMaintenanceView, gateway_modes
 from apps.catalogue.api.urls import hub_urlpatterns
 from apps.orders.api.urls import hub_urlpatterns as hub_orders, terminal_urlpatterns as terminal_orders, owner_urlpatterns as owner_orders
 from apps.payments.api.urls import hub_urlpatterns as hub_payments
-from apps.prescriptions.customer_views import CustomerPrescriptionsView, CustomerPrescriptionDetailView, CustomerPrescriptionClaimView, PrescriptionCheckoutView
+from apps.prescriptions import terminal_views as terminal_rx
+from apps.prescriptions.customer_views import CustomerPrescriptionCoverageView, CustomerPrescriptionsView, CustomerPrescriptionDetailView, CustomerPrescriptionClaimView, HubPrescriptionHistoryView, PrescriptionCheckoutView
 
 urlpatterns = [
+    path("api/v1/terminals/prescriptions/", terminal_rx.TerminalPrescriptionsView.as_view()),
+    path("api/v1/terminals/prescriptions/history/", terminal_rx.TerminalPrescriptionHistoryView.as_view()),
+    path("api/v1/terminals/prescriptions/<uuid:prescription_id>/", terminal_rx.TerminalPrescriptionDetailView.as_view()),
+    path("api/v1/terminals/prescriptions/<uuid:prescription_id>/claim/", terminal_rx.TerminalPrescriptionClaimView.as_view()),
+    path("api/v1/terminals/orders/prescriptions/<uuid:prescription_id>/checkout/", terminal_rx.TerminalPrescriptionCheckoutView.as_view()),
     path("api/v1/hub/prescriptions/", CustomerPrescriptionsView.as_view(), name="hub-prescriptions"),
+    path("api/v1/hub/prescriptions/history/", HubPrescriptionHistoryView.as_view(), name="hub-prescription-history"),
     path("api/v1/hub/prescriptions/checkout/", PrescriptionCheckoutView.as_view(), name="hub-prescription-checkout"),
+    path("api/v1/hub/prescriptions/<uuid:prescription_id>/coverage/", CustomerPrescriptionCoverageView.as_view(), name="hub-prescription-coverage"),
     path("api/v1/hub/prescriptions/<uuid:prescription_id>/", CustomerPrescriptionDetailView.as_view(), name="hub-prescription-detail"),
     path("api/v1/hub/prescriptions/<uuid:prescription_id>/claim/", CustomerPrescriptionClaimView.as_view(), name="hub-prescription-claim"),
     path("api/v1/advisor/", include("apps.prescriptions.urls")),
+    path("api/v1/owner/technical/frontend-maintenance/", FrontendMaintenanceListView.as_view()),
+    path("api/v1/owner/technical/frontend-maintenance/<str:app>/", FrontendMaintenanceView.as_view()),
     path("api/v1/owner/technical/", include(technical_urls)),
     path("api/v1/owner/", include("apps.operations.api.urls")),
     path("api/v1/telemetry/", include(telemetry_urls)),
     path("internal/host-agent/", include(host_agent_urls)),
+    path("internal/frontend-modes/", gateway_modes),
     re_path(r"^media/(?P<path>.+)$", catalogue_image, name="catalogue-image"),
     path("api/v1/health/", health, name="health"),
     path("api/v1/auth/", include("apps.accounts.api.urls")),

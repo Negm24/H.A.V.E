@@ -1,3 +1,6 @@
+import { BusyButton } from '@have/shared/ui/controls'
+import { BrandLoading } from '@have/shared/brand'
+import { AppBrand } from "@have/shared/brand";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '@have/shared/api';
 import { registrationApi, type RegistrationDraft, type RegistrationDocumentKind, type RecordData } from '@have/shared/api/advisor';
@@ -78,9 +81,16 @@ export function RegistrationWizard({ back }: { back: (submitted?: boolean) => vo
     {fieldErrors[key] && <small className="advisor-registration-field-error" id={`registration-${key}-error`}>{fieldErrors[key]}</small>}
   </label>;
   const country = (key: string) => <label className="advisor-field"><span>{t(`registration.field.${key}`)}</span><select name={key} required value={data[key] || ''} disabled={busy} onChange={event => change(key, event.target.value)}><option value="">{t('dose.choose')}</option>{countries.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select>{fieldErrors[key] && <small className="advisor-registration-field-error">{fieldErrors[key]}</small>}</label>;
-  async function advance(event: FormEvent) {
+  async function advance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 0) {
+      const invalid = ['name_ar', 'clinic_name_ar', 'clinic_address_ar'].filter(key =>
+        !/[\u0621-\u064a\u066e-\u06d3]/u.test(data[key] || ''));
+      if (invalid.length) {
+        setFieldErrors(Object.fromEntries(invalid.map(key => [key, t('registration.arabicRequired')])));
+        event.currentTarget.querySelector<HTMLInputElement>(`[name="${invalid[0]}"]`)?.focus();
+        return;
+      }
       if (draft) await run(() => registrationApi.update(detailsPayload()), saved => { setDraft(saved); setData(before => ({ ...before, ...saved.data, professional_license_number: before.professional_license_number || '' })); setStep(2); });
       else setStep(1);
     } else if (step === 1) {
@@ -119,7 +129,7 @@ export function RegistrationWizard({ back }: { back: (submitted?: boolean) => vo
 
   return <main className="advisor-registration">
     <aside className="advisor-registration-sidebar">
-      <div className="advisor-registration-brand"><span className="advisor-brand-mark">H⁺</span><div><strong>H.A.V.E</strong><span>{t('advisor')}</span></div></div>
+      <div className="advisor-registration-brand"><AppBrand name={t("advisor")} /></div>
       <div className="advisor-registration-intro"><span>{t('registration.eyebrow')}</span><h1>{t('registration.title')}</h1><p>{t('registration.introduction')}</p></div>
       <ol className="advisor-registration-steps" aria-label={t('registration.progress')}>
         {steps.map((item, index) => <li key={item} className={index === step ? 'is-current' : index < step ? 'is-complete' : ''} aria-current={!completed && index === step ? 'step' : undefined}><span className="advisor-registration-step-icon"><RegistrationIcon name={index < step ? 'check' : stepIcons[index]!} /></span><span><small>{t('registration.stepNumber', { count: index + 1 })}</small><strong>{t(`registration.step.${item}`)}</strong></span></li>)}
@@ -130,7 +140,7 @@ export function RegistrationWizard({ back }: { back: (submitted?: boolean) => vo
       <header className="advisor-registration-topline"><button type="button" onClick={leave} disabled={busy}>{t('registration.backToLogin')}</button>{draft && !completed && <span className={`advisor-registration-saved ${unsaved ? 'has-unsaved-changes' : ''}`}><RegistrationIcon name={unsaved ? 'documents' : 'check'} />{t(unsaved ? 'registration.unsavedChanges' : 'registration.savedDraft')}</span>}</header>
       {completed ? <div className="advisor-registration-complete"><span><RegistrationIcon name="check" /></span><h2>{t('registration.submittedTitle')}</h2><p>{t('registration.submittedBody')}</p><ErrorNotice message={error} /><button type="button" className="advisor-primary" disabled={busy} onClick={leave}>{t('registration.backToLogin')}</button></div> : <>
         <div className="advisor-registration-heading"><span>{t('registration.stepOf', { current: step + 1, total: 4 })}</span><h2 ref={heading} tabIndex={-1}>{t(`registration.step.${steps[step]}`)}</h2><p>{t(`registration.help.${steps[step]}`)}</p></div>
-        {initializing && <p role="status">{t('loading')}</p>}
+        {initializing && <BrandLoading>{t('loading')}</BrandLoading>}
         <ErrorNotice message={error} />
         {draft && <p className="advisor-registration-expiry">{t('registration.draftExpiry', { date: date(draft.expires_at) })}</p>}
         <form key={step} className="advisor-registration-form" data-step={step} onSubmit={event => void advance(event)}>
@@ -158,12 +168,12 @@ export function RegistrationWizard({ back }: { back: (submitted?: boolean) => vo
               <p className="advisor-registration-hint">{t('registration.finalNotice')}</p>{submissionUncertain.current && error && <p className="advisor-notice">{t('registration.retrySubmission')}</p>}
             </>}
           </fieldset>
-          <footer className="advisor-registration-footer"><button type="button" disabled={busy || step === 0 || !!challenge} onClick={() => { setError(''); setStep(value => value - 1); }}>{t('back')}</button><button className="advisor-primary" disabled={busy || initializing || (step === 2 && !documentsComplete)}>{t(busy ? 'working' : step === 3 ? 'registration.submit' : step === 1 && challenge ? 'verify' : 'continue')}</button></footer>
+          <footer className="advisor-registration-footer"><button type="button" disabled={busy || step === 0 || !!challenge} onClick={() => { setError(''); setStep(value => value - 1); }}>{t('back')}</button><BusyButton className="advisor-primary" pending={busy && !welcome && !resume && step !== 2} disabled={busy || initializing || (step === 2 && !documentsComplete)}>{t(step === 3 ? 'registration.submit' : step === 1 && challenge ? 'verify' : 'continue')}</BusyButton></footer>
         </form>
         {step === 0 && !draft && <button type="button" className="advisor-registration-resume-link" disabled={busy || initializing} onClick={() => setResume(true)}>{t('registration.resumeLink')}</button>}
       </>}
     </section>
-    {welcome && <Dialog title={t('registration.welcomeBack')} close={() => { if (!busy) { setWelcome(null); back(); } }}><p>{t('registration.remembered', { ago: savedAgo(welcome.last_saved_at) })}</p><p className="advisor-registration-copy">{t('registration.draftExpiry', { date: date(welcome.expires_at) })}</p><ErrorNotice message={error} /><div className="advisor-registration-actions"><button type="button" disabled={busy} onClick={() => void run(() => registrationApi.restart(), reset)}>{t('registration.startOver')}</button><button type="button" className="advisor-primary" disabled={busy} onClick={() => restore(welcome)}>{t('registration.continueApplication')}</button></div></Dialog>}
+    {welcome && <Dialog title={t('registration.welcomeBack')} close={() => { if (!busy) { setWelcome(null); back(); } }}><p>{t('registration.remembered', { ago: savedAgo(welcome.last_saved_at) })}</p><p className="advisor-registration-copy">{t('registration.draftExpiry', { date: date(welcome.expires_at) })}</p><ErrorNotice message={error} /><div className="advisor-registration-actions"><BusyButton type="button" pending={busy} onClick={() => void run(() => registrationApi.restart(), reset)}>{t('registration.startOver')}</BusyButton><button type="button" className="advisor-primary" disabled={busy} onClick={() => restore(welcome)}>{t('registration.continueApplication')}</button></div></Dialog>}
     {resume && <ResumeDialog busy={busy} error={error} close={() => { if (!busy) setResume(false); }} submit={(phone_number, password) => void run(() => registrationApi.resume({ phone_number, password }), saved => { setResume(false); if (saved.status === 'SUBMITTED') restore(saved); else setWelcome(saved); })} />}
   </main>;
 }
@@ -171,7 +181,7 @@ export function RegistrationWizard({ back }: { back: (submitted?: boolean) => vo
 function ResumeDialog({ busy, error, close, submit }: { busy: boolean; error: string; close: () => void; submit: (phone: string, password: string) => void }) {
   const { t } = useTranslation('advisor');
   const [phone, setPhone] = useState(''), [password, setPassword] = useState('');
-  return <Dialog title={t('registration.resumeTitle')} close={close}><p className="advisor-registration-copy">{t('registration.resumeHelp')}</p><form onSubmit={event => { event.preventDefault(); submit(phone, password); }}><label className="advisor-field"><span>{t('phone_number')}</span><input type="tel" required dir="ltr" autoComplete="tel" value={phone} disabled={busy} onChange={event => setPhone(event.target.value)} /></label><label className="advisor-field"><span>{t('password')}</span><input type="password" required dir="ltr" autoComplete="current-password" maxLength={128} value={password} disabled={busy} onChange={event => setPassword(event.target.value)} /></label><ErrorNotice message={error} /><button className="advisor-primary" disabled={busy}>{t(busy ? 'working' : 'registration.resumeTitle')}</button></form></Dialog>;
+  return <Dialog title={t('registration.resumeTitle')} close={close}><p className="advisor-registration-copy">{t('registration.resumeHelp')}</p><form onSubmit={event => { event.preventDefault(); submit(phone, password); }}><label className="advisor-field"><span>{t('phone_number')}</span><input type="tel" required dir="ltr" autoComplete="tel" value={phone} disabled={busy} onChange={event => setPhone(event.target.value)} /></label><label className="advisor-field"><span>{t('password')}</span><input type="password" required dir="ltr" autoComplete="current-password" maxLength={128} value={password} disabled={busy} onChange={event => setPassword(event.target.value)} /></label><ErrorNotice message={error} /><BusyButton className="advisor-primary" pending={busy}>{t('registration.resumeTitle')}</BusyButton></form></Dialog>;
 }
 
 function ReviewDocument({ kind }: { kind: RegistrationDocumentKind }) {

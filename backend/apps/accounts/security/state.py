@@ -124,11 +124,12 @@ def allow_login_attempt_from_source(source):
 
 def enforce_customer_login_limit(kind, identity):
     digest = salted_hmac("have.customer-login", identity, algorithm="sha256").hexdigest()
-    count = get_redis_client().eval(
-        SOURCE_LIMIT_SCRIPT, 1, auth_key(f"customer-login:{kind}:{digest}"), 300,
-    )
+    client = get_redis_client()
+    key = auth_key(f"customer-login:{kind}:{digest}")
+    count = client.eval(SOURCE_LIMIT_SCRIPT, 1, key, 300)
     if int(count) > 60:
-        raise AuthError("Too many login attempts. Try again later.", 429)
+        retry_after = max(1, (client.pttl(key) + 999) // 1000)
+        raise AuthError("Too many login attempts. Try again later.", 429, retry_after=retry_after)
 
 
 def _digest(value):

@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { BusyButton } from '@have/shared/ui/controls'
+import { BrandLoading, PageLoadFailure, RefreshFailure, SadMark } from '@have/shared/brand'
+import { useEffect, useRef, useState } from "react";
 import {
   advisorApi,
   type Page,
@@ -28,7 +30,7 @@ export function PrescriptionDetails({
 }) {
   const { t, i18n } = useTranslation("advisor"),
     { authorized } = useAdvisorSession(),
-    task = useOperation();
+    task = useOperation(), pdfTask = useOperation();
   const [current, setCurrent] = useState(record),
     [revoking, setRevoking] = useState(false),
     [reason, setReason] = useState(""),
@@ -37,8 +39,9 @@ export function PrescriptionDetails({
     <Dialog title={current.reference} close={close}>
       <div className="advisor-detail-heading">
         <span
-          className={`advisor-badge advisor-badge--${current.status.toLowerCase()}`}
+          className={`advisor-badge have-brand-feedback advisor-badge--${current.status.toLowerCase()}`}
         >
+          {['EXPIRED', 'REVOKED'].includes(current.status) && <SadMark size={28} title="" />}
           {t(current.status)}
         </span>
         <p>{t("issuedReadOnly")}</p>
@@ -77,13 +80,14 @@ export function PrescriptionDetails({
           {t("reason")} {current.revocation_reason}
         </p>
       )}
-      <ErrorNotice message={task.error} />
+      <ErrorNotice message={task.error || pdfTask.error} />
       <div className="advisor-actions">
-        <button
+        <BusyButton
           className="advisor-primary"
+          pending={pdfTask.busy}
           disabled={task.busy}
           onClick={() =>
-            void task.run(() =>
+            void pdfTask.run(() =>
               downloadBlob(
                 authorized((token) =>
                   advisorApi.pdf(token, `prescriptions/${current.id}/pdf/`),
@@ -94,7 +98,7 @@ export function PrescriptionDetails({
           }
         >
           {t("download")}
-        </button>
+        </BusyButton>
         {current.status === "ACTIVE" && (
           <>
             <button disabled={task.busy} onClick={() => replace(current)}>
@@ -139,9 +143,9 @@ export function PrescriptionDetails({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-          <button className="advisor-danger" disabled={task.busy}>
+          <BusyButton className="advisor-danger" pending={task.busy}>
             {t("revoke")}
-          </button>
+          </BusyButton>
         </form>
       )}
     </Dialog>
@@ -166,8 +170,10 @@ export function History({
     [start, setStart] = useState(""),
     [end, setEnd] = useState(""),
     [data, setData] = useState<Page<Prescription> | null>(null);
-  const search = (page = 1) =>
-    searchTask.run(
+  const requestedPage = useRef(1);
+  const search = (page = 1) => {
+    requestedPage.current = page;
+    return searchTask.run(
       () =>
         authorized((token) =>
           advisorApi.read<Page<Prescription>>(token, "prescriptions/search/", {
@@ -184,6 +190,7 @@ export function History({
         ),
       setData,
     );
+  };
   useEffect(() => {
     if (start && end && start > end) return;
     const timer = setTimeout(() => void search(), 300);
@@ -248,8 +255,10 @@ export function History({
             </div></div>
           </div>
         </form>
-        <ErrorNotice message={task.error || searchTask.error} />
-        {searchTask.busy && <p role="status">{t("loading")}</p>}
+        <ErrorNotice message={task.error} />
+        {data ? <RefreshFailure area="prescriptions" failed={!!searchTask.error} pending={searchTask.busy} retry={() => void search(requestedPage.current)} />
+          : searchTask.error ? <PageLoadFailure app="advisor" /> : null}
+        {searchTask.busy && !data && <BrandLoading>{t("loading")}</BrandLoading>}
         {data && !data.items.length && !searchTask.busy && (
           <p className="advisor-empty">{t("noPrescriptions")}</p>
         )}

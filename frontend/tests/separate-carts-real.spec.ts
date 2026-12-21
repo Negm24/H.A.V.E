@@ -38,9 +38,8 @@ async function start(page: Page, selector: string) {
 async function login(page: Page) {
   await page.getByRole('button', { name: /Sign in with PIN/ }).click()
   await page.getByLabel('Egyptian phone number').fill(PHONE); await page.getByRole('button', { name: 'Enter PIN', exact: true }).click()
-  await page.getByLabel('Four-digit PIN', { exact: true }).fill(PIN)
   const response = page.waitForResponse(result => result.url().endsWith('/terminal/login/') && result.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByLabel('Four-digit PIN', { exact: true }).fill(PIN)
   await expect.poll(() => new URL(page.url()).pathname).toBe('/dashboard')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   return ((await (await response).json()) as { session_token: string }).session_token

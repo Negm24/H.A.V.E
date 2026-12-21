@@ -38,8 +38,8 @@ export function SignupPage() {
       <Field label={t('dob')} {...register('date_of_birth', { onChange: event => setValue('date_of_birth', formatDob(event.target.value), { shouldDirty: true }) })} inputMode="numeric" placeholder="DD/MM/YYYY" dir="ltr" maxLength={10} error={fieldError('date_of_birth')} />
       <div className="hub-two-fields"><Field label={t('pin')} {...register('pin')} type="password" inputMode="numeric" autoComplete="new-password" dir="ltr" maxLength={4} error={fieldError('pin')} /><Field label={t('confirmPin')} {...register('confirm_pin')} type="password" inputMode="numeric" autoComplete="new-password" dir="ltr" maxLength={4} error={fieldError('confirm_pin')} /></div>
       {operation.remaining > 0 && <p role="status">{t('resendWait', { seconds: operation.remaining })}</p>}
-      <Button variant="primary" disabled={operation.busy || operation.remaining > 0}>{operation.busy ? t('working') : t('sendCode')}</Button>
-    </form> : <VerificationForm key={step} deadline={deadline} resendAt={Math.max(resendAt, Date.now() + operation.remaining * 1000)} busy={operation.busy || operation.remaining > 0} onVerify={verify} onResend={() => setRestart(true)} />}
+      <Button variant="primary" pending={operation.busy} disabled={operation.remaining > 0}>{t('sendCode')}</Button>
+    </form> : <VerificationForm key={step} deadline={deadline} resendAt={Math.max(resendAt, Date.now() + operation.remaining * 1000)} busy={operation.busy} blocked={operation.remaining > 0} onVerify={verify} onResend={() => setRestart(true)} />}
     <p className="hub-form-bottom"><Link to="/login">{t('backToLogin')}</Link></p>
     {restart && <Dialog title={t('restartTitle')}><p>{t('restartDescription')}</p><Button variant="primary" onClick={() => { setRestart(false); setStep('form'); setChallenge(null); operation.clear() }}>{t('restartConfirm')}</Button><Button onClick={() => setRestart(false)}>{t('cancel')}</Button></Dialog>}
   </FormSection>

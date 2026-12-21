@@ -1,0 +1,34 @@
+.admin-reservation-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.admin-reservation-banner h2, .admin-reservation-banner p { margin: 0; }
+.admin-reservation-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  color: var(--color-primary-dark);
+  background: #eee8fb;
+}
+.admin-reservation-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: #f0ebfa;
+  color: #48366f;
+}
+.admin-reservation-count strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.admin-reservation-queue .admin-table-scroll { margin-block-start: 16px; }
+.admin-reservation-review {
+  margin-block: 12px;
+  padding: 16px;
+  border: 1px solid #ddd3ee;
+  border-radius: 14px;
+  background: #f9f6fd;
+}
+.admin-reservation-review-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-reservation-review-title h3 { margin: 0; }
+.admin-reservation-reason { padding: 10px 13px; border-inline-start: 3px solid #8d76bf; background: #fff; overflow-wrap: anywhere; }
+.admin-reservation-reason p { margin: 4px 0 0; white-space: pre-wrap; }

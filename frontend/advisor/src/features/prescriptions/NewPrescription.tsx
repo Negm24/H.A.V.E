@@ -1,3 +1,5 @@
+import { BusyButton } from '@have/shared/ui/controls'
+import { BrandLoading, SuccessMark } from "@have/shared/brand";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { latinDigits } from "@have/shared/auth/input";
 import { MedicineSearchResults } from "./MedicineSearchResults";
@@ -237,9 +239,7 @@ export function NewPrescription({
   if (issued)
     return (
       <section className="advisor-issued">
-        <span className="advisor-issued-icon" aria-hidden="true">
-          ✓
-        </span>
+        <span className="advisor-issued-icon"><SuccessMark size={52} title="" /></span>
         <h2>{t("issued")}</h2>
         <p className="advisor-reference" dir="ltr">
           {issued.reference}
@@ -248,13 +248,13 @@ export function NewPrescription({
           {issued.patient_first_name} {issued.patient_last_name}
         </p>
         <div className="advisor-actions">
-          <button
+          <BusyButton
             className="advisor-primary"
-            disabled={task.busy}
+            pending={task.busy}
             onClick={() => void pdf(issued)}
           >
             {t("download")}
-          </button>
+          </BusyButton>
           <button onClick={() => view(issued)}>{t("view")}</button>
           <button onClick={reset}>{t("another")}</button>
         </div>
@@ -328,7 +328,7 @@ export function NewPrescription({
 
           </div>
           <MedicineSearchResults anchor={finder} open={medicineResultsOpen} close={() => setMedicineResultsOpen(false)} query={query} change={value=>{medicineTask.invalidate();setMedicines([]);setMedicineTotal(0);setHasSearched(false);setQuery(value);}}>
-          <ErrorNotice message={medicineTask.error} />{medicineTask.busy && <p role="status">{t("loading")}</p>}
+          <ErrorNotice message={medicineTask.error} />{medicineTask.busy && <BrandLoading compact>{t("loading")}</BrandLoading>}
           <div className="advisor-medicine-results">
             {medicines.map((medicine) => (
               <article key={medicine.id}>
@@ -521,13 +521,13 @@ export function NewPrescription({
             <button disabled={task.busy} onClick={() => setReview(false)}>
               {t("back")}
             </button>
-            <button
+            <BusyButton
               className="advisor-primary"
-              disabled={task.busy}
+              pending={task.busy}
               onClick={() => void issue()}
             >
-              {t(task.busy ? "working" : "issue")}
-            </button>
+              {t("issue")}
+            </BusyButton>
           </div>
         </Dialog>
       )}

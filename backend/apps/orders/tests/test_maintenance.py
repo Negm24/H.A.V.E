@@ -25,7 +25,7 @@ class OrderMaintenanceTests(TestCase):
         close = patch("apps.payments.services.worker_services.close_old_connections")
         close.start()
         self.addCleanup(close.stop)
-        cleanup = patch("apps.payments.services.worker_services.clear_purchased_cart")
+        cleanup = patch("apps.orders.services.cart_cleanup.clear_purchased_cart")
         self.clear_cart = cleanup.start()
         self.addCleanup(cleanup.stop)
 

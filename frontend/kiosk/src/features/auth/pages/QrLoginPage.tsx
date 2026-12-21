@@ -12,7 +12,7 @@ export function QrLoginPage() {
       <ol><li>{t('qrStep1')}</li><li>{t('qrStep2')}</li><li>{t('qrStep3')}</li></ol>
       <p className="qr-status" role="status">{t(`qrStates.${status}`)}</p>
       {qr && expires > 0 && <p>{t('qrExpiry', { count: expires })}</p>}
-      <Button variant="primary" disabled={busy || waiting > 0 || status === 'approved'} onClick={() => void generate()}>{t(busy ? 'generating' : qr ? 'regenerate' : 'generate')}</Button>
+      <Button variant="primary" pending={busy} disabled={waiting > 0 || status === 'approved'} onClick={() => void generate()}>{t(qr ? 'regenerate' : 'generate')}</Button>
       {waiting > 0 && <p>{t('retryIn', { count: waiting })}</p>}
     </div>
     <div className="qr-panel">{qr && expires > 0 ? <QRCodeSVG value={qr.qr_payload} size={256} marginSize={4} level="M" title={t('qrTitle')} /> : <div className="qr-placeholder" aria-hidden="true">▧</div>}</div>

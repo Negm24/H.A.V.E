@@ -87,6 +87,10 @@ services:
       KASHIER_SECRET_KEY: ${KASHIER_SECRET_KEY:-}
       KASHIER_MERCHANT_ID: ${KASHIER_MERCHANT_ID:-}
       PAYMENTS_PUBLIC_BASE_URL: ${PAYMENTS_PUBLIC_BASE_URL:-}
+      FLEXIBLE_COLLECTION_ENABLED: ${FLEXIBLE_COLLECTION_ENABLED:-false}
+      COLLECTION_RESERVATION_SECONDS: ${COLLECTION_RESERVATION_SECONDS:-259200}
+      COLLECTION_WINDOW_SECONDS: ${COLLECTION_WINDOW_SECONDS:-5184000}
+      GUEST_PRINT_ONLY_CHECKOUT: ${GUEST_PRINT_ONLY_CHECKOUT:-false}
       KIOSK_PUBLIC_BASE_URL: ${KIOSK_PUBLIC_BASE_URL:-}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
       OWNER_NOTIFICATION_EMAIL: ${OWNER_NOTIFICATION_EMAIL:-}
@@ -104,10 +108,10 @@ services:
         [
           "CMD",
           "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3)",
+          "-m",
+          "config.responsiveness",
         ]
-      interval: 10s
+      interval: 2500ms
       timeout: 5s
       retries: 5
       start_period: 30s
@@ -130,6 +134,36 @@ services:
       backend:
         condition: service_healthy
 
+  operations-observer:
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "manage.py", "observe_operations"]
+    environment: *backend-environment
+    volumes:
+      - ./backend:/app
+      - ./development:/development:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend-gateway:
+    profiles: ["frontend"]
+    build: ./frontend/tooling/gateway-deps
+    restart: unless-stopped
+    init: true
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./development:/development:ro
+      - ./frontend/tooling:/workspace/tooling:ro
+      - ./frontend/shared/src/brand:/workspace/shared/src/brand:ro
+      - frontend_modes:/var/lib/have-gateway
+    ports:
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:5174:5174"
+      - "127.0.0.1:5175:5175"
+      - "127.0.0.1:5176:5176"
+
   kiosk:
     <<: *frontend
     env_file:
@@ -138,26 +172,19 @@ services:
       BACKEND_ORIGIN: http://backend:8000
       DOCKER_WATCH: "true"
     command: ["pnpm", "--filter", "@have/kiosk", "dev"]
-    ports:
-      - "127.0.0.1:5173:5173"
 
   hub:
     <<: *frontend
     command: ["pnpm", "--filter", "@have/hub", "dev"]
-    ports:
-      - "127.0.0.1:5174:5174"
 
   advisor:
     <<: *frontend
     command: ["pnpm", "--filter", "@have/advisor", "dev"]
-    ports:
-      - "127.0.0.1:5175:5175"
 
   admin:
     <<: *frontend
     command: ["pnpm", "--filter", "@have/admin", "dev"]
-    ports:
-      - "127.0.0.1:5176:5176"
 
 volumes:
   postgres_data:
+  frontend_modes:

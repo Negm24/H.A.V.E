@@ -10,6 +10,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from datetime import timedelta
 from apps.accounts.security.errors import AuthError
 from apps.observability.metrics import record_provider_timeout
@@ -108,26 +109,70 @@ def customer_reference(customer):
     return f"HAVE:{customer.pk}"
 
 
-def saved_cards(customer):
+def _card_access(customer):
     key, _, merchant, _ = configuration()
     reference = customer_reference(customer)
     signature = hmac.new(key.encode(), f"/?tokenization={merchant}.{reference}".encode(), hashlib.sha256).hexdigest()
-    data = _call(FEP, "/v3/cards/customer?" + urlencode({"customerReference": reference, "merchantId": merchant}),
-                 headers={"Kashier-Hash": signature}, allow_no_cards=True)
-    if data.get("status") != "SUCCESS" or not isinstance(data.get("response", {}).get("paymentMethods"), list):
+    query = urlencode({"customerReference": reference, "merchantId": merchant})
+    return reference, merchant, query, {"Kashier-Hash": signature}
+
+
+def _owned_card_tokens(reference, query, headers):
+    data = _call(FEP, f"/v3/cards/customer?{query}", headers=headers, allow_no_cards=True)
+    payload = data.get("response")
+    methods = payload.get("paymentMethods") if isinstance(payload, dict) else None
+    if data.get("status") != "SUCCESS" or not isinstance(methods, list):
         raise ProviderUnavailable()
-    cards = []
-    for item in data["response"]["paymentMethods"]:
-        if item.get("type") != "CARD" or item.get("customer", {}).get("reference") != reference:
+    for item in methods:
+        if not isinstance(item, dict) or item.get("type") != "CARD":
             continue
-        card = item.get("card", {})
-        digits = re.sub(r"\D", "", card.get("number", ""))
-        if not card.get("cardToken") or len(digits) < 4:
+        owner, card = item.get("customer"), item.get("card")
+        if not isinstance(owner, dict) or owner.get("reference") != reference or not isinstance(card, dict):
             continue
-        expiry = card.get("expiry", {})
-        cards.append({"brand": card.get("brand", "Card"), "last_four": digits[-4:],
-                      "expiry_month": str(expiry.get("month", "")), "expiry_year": str(expiry.get("year", ""))})
-    return cards
+        token = card.get("cardToken")
+        if isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,256}", token):
+            yield _card_id(reference, token), token, card
+
+
+def _card_id(reference, token):
+    return salted_hmac("payments.kashier.saved-card", f"{reference}:{token}", algorithm="sha256").hexdigest()
+
+
+def saved_cards(customer):
+    reference, _, query, headers = _card_access(customer)
+    cards = {}
+    for card_id, _, card in _owned_card_tokens(reference, query, headers):
+        number = card.get("number")
+        digits = re.sub(r"\D", "", number) if isinstance(number, str) else ""
+        if len(digits) < 4:
+            continue
+        expiry = card.get("expiry")
+        expiry = expiry if isinstance(expiry, dict) else {}
+        name = card.get("nameOnCard")
+        brand = card.get("brand")
+        cards[card_id] = {
+            "id": card_id,
+            "brand": (brand.strip()[:40] or "Card") if isinstance(brand, str) else "Card",
+            "last_four": digits[-4:],
+            "expiry_month": str(expiry.get("month") or ""),
+            "expiry_year": str(expiry.get("year") or ""),
+            "cardholder_name": (name.strip()[:128] or None) if isinstance(name, str) else None,
+        }
+    return list(cards.values())
+
+
+def remove_saved_card(customer, card_id):
+    reference, merchant, query, headers = _card_access(customer)
+    token = next((token for owned_id, token, _ in _owned_card_tokens(reference, query, headers)
+                  if hmac.compare_digest(owned_id, card_id)), None)
+    if token is None:
+        raise AuthError("Saved card was not found for this account.", 404)
+    data = _call(FEP, f"/v3/cards/tokens/{token}?{query}", method="DELETE", headers=headers)
+    receipt = data.get("response")
+    if (data.get("status") != "SUCCESS" or not isinstance(receipt, dict)
+            or receipt.get("token") != token or receipt.get("customerReference") != reference
+            or receipt.get("merchantId") != merchant):
+        raise ProviderUnavailable()
 
 
 def valid_checkout_url(value):
@@ -147,11 +192,14 @@ def create_session(order, return_url):
             "type": "one-time", "display": order.language, "manualCapture": False,
             "allowedMethods": "card", "defaultMethod": "card", "brandColor": "#5d5294",
             "interactionSource": "ECOMMERCE", "enable3DS": True, "failureRedirect": True,
-            "customer": {"email": order.email_receipt_to}}
+            "customer": {"email": order.email_receipt_to} if order.email_receipt_to else {}}
     if order.customer_id:
         body["customer"]["reference"] = customer_reference(order.customer)
         body.update(saveCard="optional", retrieveSavedCard=True)
     else:
+        # Kashier requires a reference even without card saving/retrieval.
+        # Scope it to this purchase so unrelated guests never share an identity.
+        body["customer"]["reference"] = f"HAVE:GUEST:{order.order_number}"
         body["retrieveSavedCard"] = False
     data = _call(API, "/v3/payment/sessions", method="POST", body=body)
     if not isinstance(data.get("_id"), str) or not valid_checkout_url(data.get("sessionUrl", "")):

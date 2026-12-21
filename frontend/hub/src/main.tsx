@@ -1,3 +1,4 @@
+import { BrandErrorBoundary, installAppIcon } from '@have/shared/brand'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createAppI18n } from '@have/shared/i18n'
@@ -15,6 +16,7 @@ import purchaseAr from './features/orders/locales/ar.json'
 import prescriptionEn from './features/prescriptions/locales/en.json'
 import prescriptionAr from './features/prescriptions/locales/ar.json'
 
+installAppIcon()
 initializeTelemetry('hub')
 const i18n = await createAppI18n('hub')
 i18n.addResourceBundle('en', 'hub', en)
@@ -27,4 +29,4 @@ i18n.addResourceBundle('en', 'hubPurchase', purchaseEn)
 i18n.addResourceBundle('ar', 'hubPurchase', purchaseAr)
 i18n.addResourceBundle('en', 'prescriptions', prescriptionEn)
 i18n.addResourceBundle('ar', 'prescriptions', prescriptionAr)
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><BrandErrorBoundary app="hub"><App /></BrandErrorBoundary></StrictMode>)

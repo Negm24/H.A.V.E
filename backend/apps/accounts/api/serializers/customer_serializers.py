@@ -68,6 +68,7 @@ class CustomerIdentityOutputSerializer(serializers.Serializer):
     email = serializers.EmailField(read_only=True)
     date_of_birth = DayMonthYearField(source="customer.date_of_birth", format="%d-%m-%Y", read_only=True)
     phone_verified_at = serializers.DateTimeField(read_only=True)
+    email_verified_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
 
 class CustomerCredentialsInputSerializer(serializers.Serializer):

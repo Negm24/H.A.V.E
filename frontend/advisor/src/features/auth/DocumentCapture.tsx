@@ -1,3 +1,4 @@
+import { BusyButton } from '@have/shared/ui/controls'
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@have/shared/i18n';
 import { registrationApi, type RegistrationDocumentKind } from '@have/shared/api/advisor';
@@ -90,7 +91,7 @@ function CaptureDialog({ kind, storedPreview, close, save }: { kind: Registratio
     <p className="advisor-registration-copy">{t(`registration.documentHint.${kind}`)}</p>
     {error && <p className="advisor-error" role="alert">{error}</p>}
     <div className="advisor-registration-actions">
-      {viewing ? <><button type="button" disabled={busy} onClick={() => { setCaptured(null); setUrl(''); setCameraStarted(true); }}>{t('registration.retake')}</button>{captured ? <button type="button" className="advisor-primary" disabled={busy} onClick={useImage}>{t(busy ? 'working' : 'registration.usePhoto')}</button> : <button type="button" onClick={close}>{t('close')}</button>}</> : <><button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>{t('registration.uploadInstead')}</button><button type="button" className="advisor-primary" disabled={!ready || !!error || busy} onClick={takePhoto}><RegistrationIcon name="camera" />{t('registration.capture')}</button></>}
+      {viewing ? <><button type="button" disabled={busy} onClick={() => { setCaptured(null); setUrl(''); setCameraStarted(true); }}>{t('registration.retake')}</button>{captured ? <BusyButton type="button" className="advisor-primary" pending={busy} onClick={useImage}>{t('registration.usePhoto')}</BusyButton> : <button type="button" onClick={close}>{t('close')}</button>}</> : <><button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>{t('registration.uploadInstead')}</button><button type="button" className="advisor-primary" disabled={!ready || !!error || busy} onClick={takePhoto}><RegistrationIcon name="camera" />{t('registration.capture')}</button></>}
     </div>
     <input ref={fileInput} className="advisor-registration-file" type="file" accept="image/jpeg,image/png,image/webp" tabIndex={-1} aria-label={t('registration.uploadImage')} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (!file) return; const invalid = validateDocument(file); if (invalid) setError(t(`registration.${invalid}`)); else { stop(); setCaptured(file); setError(''); } }} />
   </Dialog>;

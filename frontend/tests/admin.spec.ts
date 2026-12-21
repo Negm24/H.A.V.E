@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-const origin = 'http://localhost:5176'
+const origin = process.env.E2E_ADMIN_ORIGIN ?? 'http://localhost:5176'
 
 test('expiry totals stay compact and reveal only the selected Kiosk breakdown', async ({ context, page }) => {
   await mockAdmin(context)
@@ -81,11 +81,13 @@ const product = { id: 901, sku: 'ADMIN-FICTIONAL-901', category_id: 901, name_en
 const kiosk = { serial_number: 'ADMIN-FICTIONAL-901', display_name: 'Fictional Kiosk', address_en: 'Test location', address_ar: 'موقع اختبار', latitude: '30.123456', longitude: '31.123456', status: 'ONLINE', is_disabled: false, maintenance_enabled: false, maintenance_reason: '', maintenance_at: null, revision: 1 }
 const order = { id: '11111111-2222-4333-8444-555555555555', order_number: 'HAVE-FICTIONAL-901', terminal: { serial_number: kiosk.serial_number, display_name: kiosk.display_name }, status: 'PENDING', payment_status: 'UNKNOWN', channel: 'HUB', customer_payable_amount: '20.50', total_paid: '20.50', total_refunded: '0.00', created_at: '2026-11-01T10:00:00Z', collection_deadline: '2026-12-01T10:00:00Z', items: [{ id: 1, name_en: product.name_en, quantity_requested: 1, quantity_dispensed: 0, line_total: '20.50' }], receipt: { receipt_number: 'RECEIPT-FICTIONAL', email_sent_at: null } }
 type Call = { path: string; method: string; body: Record<string, unknown> | null; headers: Record<string, string>; url: string }
-async function mockAdmin(context: BrowserContext, options: { signedIn?: boolean; blockedMaintenance?: boolean; idleSeconds?: number; lostOrderResponse?: boolean } = {}) {
-  const calls: Call[] = [], now = Date.now(), state = { signedIn: options.signedIn ?? true, expired: false, deadline: now + (options.idleSeconds ?? 600) * 1000, blocked: options.blockedMaintenance ?? false, maintenance: false, customerBlocked: false, decision: 'PENDING', orderPosts: 0, actionId: '', servicePosts: 0, serviceJobId: '', metricFailure: false }
-  const session = () => ({ owner, server_time: new Date().toISOString(), idle_expires_at: new Date(state.deadline).toISOString(), absolute_expires_at: new Date(now + 7200000).toISOString() })
+async function mockAdmin(context: BrowserContext, options: { signedIn?: boolean; blockedMaintenance?: boolean; idleSeconds?: number; lostOrderResponse?: boolean; clock?: () => number } = {}) {
+  const time = options.clock ?? Date.now
+  const calls: Call[] = [], now = time(), state = { signedIn: options.signedIn ?? true, expired: false, deadline: now + (options.idleSeconds ?? 600) * 1000, blocked: options.blockedMaintenance ?? false, maintenance: false, customerBlocked: false, decision: 'PENDING', orderPosts: 0, actionId: '', servicePosts: 0, serviceJobId: '', metricFailure: false }
+  const session = () => ({ owner, server_time: new Date(time()).toISOString(), idle_expires_at: new Date(state.deadline).toISOString(), absolute_expires_at: new Date(now + 7200000).toISOString() })
   const doc = () => ({ id: 'HAV-D000-000000000903', account_type: 'DOCTOR', first_name: state.decision === 'REJECTED' ? '' : 'Example', last_name: state.decision === 'REJECTED' ? '' : 'Doctor', phone_number: state.decision === 'REJECTED' ? null : '+201000000903', email: state.decision === 'REJECTED' ? null : 'doctor@example.test', approval_status: state.decision, application_submitted_at: null, professional_license_number: state.decision === 'REJECTED' ? null : 'TEST-LICENCE', specialty: state.decision === 'REJECTED' ? '' : 'General', is_disabled: false, times_previously_rejected: state.decision === 'REJECTED' ? 1 : 0, last_rejection_reason: state.decision === 'REJECTED' ? 'Incomplete evidence' : null })
   const collection = { id: order.id, order_number: order.order_number, total_paid: '20.50', collection_deadline: order.collection_deadline }
+  let collectionPolicy = { enabled: false, reservation_seconds: 259200, window_seconds: 5184000, revision: 0 }
   const lists: Record<string, () => Record<string, unknown>[]> = { doctors: () => [doc()], customers: () => [{ ...customer, is_disabled: state.customerBlocked }], products: () => [product], categories: () => [{ id: 901, name_en: 'Test category', name_ar: 'فئة اختبار', is_active: true, revision: 1, image_url: null }], kiosks: () => [{ ...kiosk, maintenance_enabled: state.maintenance }], orders: () => [order], stock: () => [{ id: 901, slot_id: 901, batch_id: 901, quantity: 5, reserved_quantity: 1, terminal_serial: kiosk.serial_number, slot_code: 'A1', product_id: 901, product_name: product.name_en, batch_number: 'TEST-BATCH', expiry_date: '2027-01-01', revision: 1 }], slots: () => [{ id: 901, terminal_serial: kiosk.serial_number, slot_code: 'A1', product_id: 901, capacity: 20, is_enabled: true, revision: 1 }], batches: () => [{ id: 901, product_id: 901, batch_number: 'TEST-BATCH', expiry_date: '2027-01-01', revision: 1 }], activity: () => [{ id: 901, actor_id: owner.id, action: 'ACCOUNT_BLOCK', target_type: 'account', target_id: customer.id, outcome: 'SUCCEEDED', metadata: { is_disabled: true }, created_at: new Date(now).toISOString() }] }
   const envelope = (items: unknown[]) => ({ items, total: items.length, page: 1, page_size: 25 })
   await context.route('**/api/v1/**', async route => {
@@ -97,11 +99,16 @@ async function mockAdmin(context: BrowserContext, options: { signedIn?: boolean;
     else if (path.endsWith('/owners/login/')) { state.signedIn = true; response = owner }
     else if (path.endsWith('/owners/logout/')) { state.signedIn = false; status = 204 }
     else if (path.includes('/password-reset/')) { if (path.endsWith('/request/')) response = { challenge_id: 'reset-fictional', expires_in: 300, resend_after: 1 }; else if (path.endsWith('/verify/')) response = { reset_token: 'fictional-proof', expires_in: 300 }; else response = { detail: 'Changed' } }
-    else if (!state.signedIn || state.expired) { status = 403; response = { detail: 'Owner session ended.' } }
+    else if (!state.signedIn || state.expired || options.clock && time() >= state.deadline) { status = 403; response = { detail: 'Owner session ended.' } }
     else if (path.includes('/auth/owners/doctors/') && path.endsWith('/verification/')) response = { documents: [], syndicate_registration_number: '', professional_license_number: '', specialty: 'General', specialty_ar: '' }
-    else if (path.endsWith('/session/activity/')) { state.deadline = Date.now() + 600000; response = session() }
+    else if (path.endsWith('/session/activity/')) { state.deadline = time() + 600000; response = session() }
     else if (path.endsWith('/session/')) response = session()
-    else if (path.endsWith('/overview/')) response = { pending_doctors: 1, review_payments: 1, pending_receipts: 1, low_stock: 1, unavailable_kiosks: 0, observed_at: new Date(now).toISOString() }
+    else if (path.endsWith('/orders/collection-policy/')) {
+      if (method === 'PATCH') collectionPolicy = { ...collectionPolicy, ...body, revision: collectionPolicy.revision + 1 }
+      response = collectionPolicy
+    }
+    else if (path.endsWith('/orders/reservation-requests/')) response = { items: [], total: 0, page: 1, page_size: 25 }
+    else if (path.endsWith('/overview/')) response = { pending_doctors: 1, review_payments: 1, pending_receipts: 1, pending_reservation_requests: 1, low_stock: 1, unavailable_kiosks: 0, observed_at: new Date(now).toISOString() }
     else if (path.includes('/inventory/cabinets/')) response = { serial_number: kiosk.serial_number, revision: 1, confirmed: true, slots: [{ id: 901, slot_code: 'A1', product_id: 901, product_name: product.name_en, image_url: null, capacity: 20, revision: 1, row: 1, column: 1, quantity: 5, reserved_quantity: 1, batches: lists.stock!() }] }
     else if (path.endsWith('/inventory/products/') || path.endsWith('/inventory/products/search/')) response = envelope([{ ...product, product_id: product.id, product_name: product.name_en, quantity: 10 }])
     else if (path.endsWith('/inventory/external/')) response = envelope([{ id: 901, batch_id: 901, product_id: 901, product_name: product.name_en, batch_number: 'TEST-BATCH', expiry_date: '2027-01-01', quantity: 10, revision: 1 }])
@@ -121,6 +128,7 @@ async function mockAdmin(context: BrowserContext, options: { signedIn?: boolean;
     else if (path.endsWith('/technical/metrics/')) { if (state.metricFailure) { status = 503; response = { detail: 'Metrics temporarily unavailable.' } } else response = { observed_at: new Date(now).toISOString(), range: { from: new Date(now - 3600000).toISOString(), to: new Date(now).toISOString() }, truncated: true, items: [{ metric: 'screen_load_ms', app: 'hub', route: '/catalogue', unit: 'ms', count: 2, sum: 1000, min: 400, max: 600, minute: new Date(now).toISOString() }, { metric: 'feature.browse', app: 'hub', route: '/catalogue', unit: 'count', count: 3, sum: 3, min: 1, max: 1, minute: new Date(now).toISOString() }] } }
     else if (path.endsWith('/technical/incidents/')) response = envelope([{ id: 'incident-901', code: 'TEST_INCIDENT', summary: 'Fictional service issue', severity: 'WARNING', status: 'OPEN', occurrences: 2, first_seen_at: new Date(now).toISOString(), last_seen_at: new Date(now).toISOString() }])
     else if (path.includes('/technical/incidents/')) response = { id: 'incident-901', status: 'ACKNOWLEDGED', summary: 'Fictional service issue' }
+    else if (path.endsWith('/technical/frontend-maintenance/')) response = ['hub', 'kiosk', 'advisor', 'admin'].map(app => ({ app, mode: 'live', requested_at: null, updated_at: new Date(now).toISOString(), active_flows: 0 }))
     else if (path.endsWith('/technical/services/')) response = envelope([{ service: 'hub', state: 'running', health: 'healthy', manageable: true, allowed_actions: ['start', 'stop', 'restart'], observed_at: new Date(now).toISOString() }, { service: 'backend', state: 'running', health: 'healthy', manageable: false, allowed_actions: [] }])
     else if (path.includes('/technical/services/') && path.endsWith('/preview/')) response = { service: 'hub', action: url.searchParams.get('action'), eligible: true, blocking_reason: null, preview_revision: 'preview-901', observed_at: new Date(now).toISOString() }
     else if (path.includes('/technical/services/') && path.endsWith('/actions/')) { state.servicePosts++; state.serviceJobId = String(body?.action_id); response = { id: state.serviceJobId, status: 'RUNNING', error: '', result: {} } }
@@ -171,6 +179,30 @@ test('Owner login uses fresh CSRF, cookie session, English navigation and clears
   await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible(); await expect(page.getByRole('navigation')).toHaveCount(0)
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
 })
+test('Owner rejection clears credentials with a compact sign-in warning', async ({ context, page }) => {
+  await mockAdmin(context, { signedIn: false })
+  let reject!: () => void
+  const response = new Promise<void>(resolve => { reject = resolve })
+  await page.route('**/owners/login/', async route => {
+    await response
+    await route.fulfill({ status: 401, json: { detail: 'Unable to sign in.' } })
+  })
+  await go(page, '/login')
+  const phone = page.getByLabel('Phone number', { exact: true })
+  const password = page.getByLabel('Password', { exact: true })
+  await phone.fill('1000000901')
+  await password.fill('Fictional-password-901!')
+  const button = page.getByRole('button', { name: 'Sign in', exact: true })
+  await button.click()
+  await expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(await button.locator('.have-button-pending-mark svg').count()).toBeGreaterThan(0)
+  reject()
+  await expect(page.locator('.have-sign-in-feedback')).toContainText('Unable to sign in.')
+  await expect(page.locator('.have-sign-in-feedback')).toHaveCSS('border-inline-start-width', '3px')
+  await expect(phone).toHaveValue('')
+  await expect(password).toHaveValue('')
+  await expect(phone).toBeFocused()
+})
 test('Owner SMS recovery keeps proof in memory and requires a fresh sign-in', async ({ context, page }) => {
   const mock = await mockAdmin(context, { signedIn: false }); await go(page, '/forgot-password'); await page.getByLabel('Phone number').fill('1000000901'); await page.getByRole('button', { name: 'Send verification code' }).click(); await page.getByLabel('Verification code').fill('123456'); await page.getByRole('button', { name: 'Verify code' }).click(); await page.getByLabel('New password', { exact: true }).fill('Fictional-password-902!'); await page.getByLabel('Confirm password').fill('Fictional-password-902!'); await page.getByRole('button', { name: 'Reset password', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible(); expect(mock.calls.find(call => call.path.endsWith('/complete/'))?.body?.reset_token).toBe('fictional-proof'); expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
 })
@@ -188,6 +220,15 @@ test('maintenance warns about paid collections and unchanged deadlines before ac
 })
 test('uncertain order action retains its id on explicit retry and never invents a refund', async ({ context, page }) => {
   const mock = await mockAdmin(context, { lostOrderResponse: true }); await go(page, '/orders'); await page.getByRole('button', { name: 'View HAVE-FICTIONAL-901' }).click(); const dialog = page.getByRole('dialog'); await dialog.getByRole('button', { name: 'Check payment status' }).click(); await dialog.getByRole('button', { name: 'Confirm action' }).click(); await expect(dialog.getByRole('alert')).toBeVisible(); await dialog.getByRole('button', { name: 'Confirm action' }).click(); await expect(dialog.getByText('Action unknown', { exact: true })).toBeVisible(); const requests = mock.calls.filter(call => call.path.endsWith('/actions/') && call.path.includes('/orders/')); expect(requests).toHaveLength(2); expect(requests[0]!.body?.action_id).toBe(requests[1]!.body?.action_id); await expect(dialog.getByRole('button', { name: 'Cancel order' })).toBeDisabled(); await expect(dialog.getByText('0.00 EGP', { exact: true })).toBeVisible()
+})
+test('a cancelled order shows the sad outcome mark', async ({ context, page }) => {
+  await mockAdmin(context)
+  await context.route(`**/orders/${order.id}/`, route => route.fulfill({
+    json: { ...order, status: 'CANCELLED', payment_status: 'FAILED' },
+  }))
+  await go(page, '/orders')
+  await page.getByRole('button', { name: 'View HAVE-FICTIONAL-901' }).click()
+  await expect(page.getByRole('dialog').locator('.admin-order-status .sd-droop')).toBeVisible()
 })
 test('product images are editable from Catalogue and Inventory through multipart API', async ({ context, page }) => {
   const mock = await mockAdmin(context); await go(page, '/catalogue'); await page.getByRole('button', { name: 'Edit image', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('heading', { name: 'Product image', exact: true })).toBeVisible(); await page.getByRole('dialog').getByLabel('Choose image').setInputFiles({ name: 'fictional.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+cV9sAAAAASUVORK5CYII=', 'base64') }); await page.getByRole('button', { name: 'Upload image', exact: true }).click(); await expect(page.getByText('Image updated.', { exact: true })).toBeVisible(); expect(mock.calls.find(call => call.path.endsWith('/image/') && call.method === 'POST')?.headers['content-type']).toContain('multipart/form-data; boundary='); await page.getByRole('button', { name: 'Close dialog' }).click(); await page.getByRole('link', { name: 'Inventory', exact: true }).click(); await page.getByRole('button', { name: /^A1: Fictional product/ }).click(); await page.getByRole('button', { name: 'Edit image', exact: true }).click(); await expect(page.getByRole('dialog', { name: 'Product image', exact: true })).toBeVisible()
@@ -229,8 +270,194 @@ test('resource detail preserves stale evidence and container CPU above 100%', as
   await mockAdmin(context); await go(page, '/technical?tab=health&service=hub'); const dialog = page.getByRole('dialog'); await expect(dialog.getByText('stale', { exact: true })).toBeVisible(); await expect(dialog.getByText('150.0 %', { exact: true })).toBeVisible(); await dialog.getByText('View resource measurements', { exact: true }).click(); await expect(dialog.getByRole('columnheader', { name: 'CPU (%)' })).toBeVisible()
 })
 
+test('service controls explain stale monitoring and recover without previewing an empty action', async ({ context, page }) => {
+  const mock = await mockAdmin(context)
+  let stale = true
+  await context.route('**/api/v1/owner/technical/services/', route => route.fulfill({ json: {
+    items: [{ service: 'hub', state: stale ? 'unknown' : 'running', health: stale ? 'unknown' : 'healthy',
+      manageable: true, stale, allowed_actions: stale ? [] : ['stop', 'restart'] }],
+  } }))
+  await go(page, '/technical?tab=service-controls')
+  await page.getByRole('button', { name: 'Manage hub' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText(/Windows monitoring is disconnected/)).toBeVisible()
+  await expect(dialog.getByRole('combobox')).toHaveCount(0)
+  expect(mock.calls.filter(call => call.path.endsWith('/preview/'))).toHaveLength(0)
+  stale = false
+  await dialog.getByRole('button', { name: 'Refresh service status' }).click()
+  await expect(dialog.getByRole('combobox')).toHaveValue('restart')
+  await expect(dialog.getByRole('button', { name: 'Confirm restart' })).toBeDisabled()
+  await expect.poll(() => mock.calls.filter(call => call.path.endsWith('/preview/')).length).toBe(1)
+})
+
 test('service controls protect core services, preview action and poll a single job', async ({ context, page }) => {
   const mock = await mockAdmin(context); await go(page, '/technical?tab=service-controls'); await expect(page.getByRole('button', { name: 'Manage backend' })).toHaveCount(0); await page.getByRole('button', { name: 'Manage hub' }).click(); const dialog = page.getByRole('dialog'); await expect(dialog.getByRole('button', { name: 'Confirm restart' })).toBeDisabled(); await dialog.getByLabel('I have reviewed the impact of this service action.').check(); await dialog.getByRole('button', { name: 'Confirm restart' }).click(); await expect(dialog.getByText('The host agent confirmed this action completed.')).toBeVisible({ timeout: 10000 }); expect(mock.state.servicePosts).toBe(1); expect(mock.calls.find(call => call.path.endsWith('/actions/') && call.path.includes('/services/'))?.body?.preview_revision).toBe('preview-901')
+})
+test('Owner can start a frontend drain and see the number of checkouts finishing', async ({ context, page }) => {
+  await mockAdmin(context)
+  const row = { app: 'hub', mode: 'live', requested_at: null as string | null, updated_at: new Date().toISOString(), active_flows: 0 }
+  let writes = 0
+  await context.route('**/api/v1/owner/technical/frontend-maintenance/**', route => {
+    if (route.request().method() === 'PATCH') {
+      writes++
+      expect(route.request().postDataJSON()).toEqual({ enabled: true })
+      row.mode = 'draining'; row.active_flows = 112; row.requested_at = new Date().toISOString()
+      return route.fulfill({ json: row })
+    }
+    return route.fulfill({ json: [row] })
+  })
+  await go(page, '/technical?tab=service-controls')
+  await page.getByRole('button', { name: 'Start maintenance for Hub' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Start maintenance for Hub?' })
+  await expect(dialog.getByText(/original payment deadline/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Start maintenance', exact: true }).click()
+  await expect(page.getByText('112 checkouts finishing')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cancel maintenance for Hub' })).toBeVisible()
+  expect(writes).toBe(1)
+})
+
+test('Admin discovers newly observed and stopped project containers in both views', async ({ context, page }) => {
+  await mockAdmin(context)
+  await page.clock.install()
+  const row = (service: string, state = 'running') => ({
+    id: `autopharm-${service}-1`, container: `autopharm-${service}-1`, service, state, health: 'healthy', cpu_percent: 5,
+  })
+  let services = [row('frontend-gateway'), row('operations-observer')]
+  await context.route('**/api/v1/owner/technical/system/**', route => route.fulfill({ json: { services, freshness: 'live', containers: services, api: {}, history: [], experience: [] } }))
+  await context.route('**/api/v1/owner/technical/summary/', route => route.fulfill({ json: { services, agent: { status: 'connected' }, dependencies: {}, worker: {}, backlog: {} } }))
+  await go(page)
+  const strip = page.locator('.dashboard-service-strip')
+  await expect(strip.getByRole('link')).toHaveCount(2)
+  services = [...services, row('discovery-proof')]
+  await page.clock.fastForward(16_000)
+  await expect(strip.getByRole('link', { name: /autopharm-discovery-proof-1/ })).toContainText(/running/i)
+  await expect(page.getByText('3 / 3 running')).toBeVisible()
+  await page.getByRole('link', { name: 'Inspect system ↗' }).click()
+  const discovered = page.getByRole('row').filter({ hasText: 'autopharm-discovery-proof-1' })
+  await expect(discovered).toHaveCount(1)
+  await expect(discovered).toContainText(/running/i)
+  services = [services[0]!, services[1]!, row('discovery-proof', 'exited')]
+  await page.clock.fastForward(16_000)
+  await expect(discovered).toContainText(/exited/i)
+  await expect(page.getByText('2 / 3', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await expect(strip.getByRole('link', { name: /autopharm-discovery-proof-1/ })).toContainText(/exited/i)
+  await expect(page.getByText('2 / 3 running')).toBeVisible()
+})
+
+test('live metrics renew only while the Admin view is open', async ({ context, page }) => {
+  await mockAdmin(context)
+  const changes: { action: string; viewer_id: string }[] = []
+  let reads = 0
+  await context.route('**/api/v1/owner/technical/live-view/', route => {
+    if (route.request().method() === 'POST') {
+      changes.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    }
+    reads++
+    return route.fulfill({ json: { services: [], freshness: 'live' } })
+  })
+  await page.clock.install()
+  await go(page)
+  await expect.poll(() => changes.map(change => change.action)).toEqual(['open'])
+  const viewer = changes[0]!.viewer_id
+  await page.clock.runFor(8500)
+  await expect.poll(() => changes.map(change => change.action)).toEqual(['open', 'renew'])
+  expect(reads).toBeGreaterThanOrEqual(3)
+  await page.getByRole('link', { name: 'Doctors', exact: true }).click()
+  await expect.poll(() => changes.map(change => change.action)).toEqual(['open', 'renew', 'close'])
+  expect(changes.every(change => change.viewer_id === viewer)).toBe(true)
+  await page.clock.fastForward(30_000)
+  expect(changes).toHaveLength(3)
+})
+
+test('Overview and Technical render new live readings while history stays separate', async ({ context, page }) => {
+  await mockAdmin(context)
+  await page.clock.install()
+  let cpu = 10, observed = '2026-11-28T12:13:01Z'
+  await context.route('**/api/v1/owner/technical/live-view/', route => {
+    if (route.request().method() === 'POST') return route.fulfill({ status: 204 })
+    const container = { service: 'hub', state: 'running', health: 'healthy', observed_at: observed, cpu_percent: cpu * 2, memory_bytes: cpu * 1048576 }
+    return route.fulfill({ json: {
+      freshness: 'live', resources_observed_at: observed, host: { cpu_percent: cpu, memory_used_bytes: cpu * 1048576 },
+      services: [container], containers: [container],
+    } })
+  })
+  const latest = page.getByRole('region', { name: 'Latest resource sample' })
+  await go(page)
+  await expect(latest).toContainText('14:13:01')
+  await expect(latest).toContainText('10.0%')
+  await expect(page.getByRole('img', { name: 'hub · CPU: 20.0%' })).toBeVisible()
+  cpu = 23; observed = '2026-11-28T12:13:04Z'
+  await page.clock.runFor(3000)
+  await expect(latest).toContainText('14:13:04')
+  await expect(latest).toContainText('23.0%')
+  await expect(page.getByRole('img', { name: 'hub · CPU: 46.0%' })).toBeVisible()
+  await page.getByRole('link', { name: 'Inspect system ↗' }).click()
+  const hub = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'View hub' }) })
+  await expect(hub).toContainText('46.0%')
+  await expect(latest).toContainText('23.0 MiB')
+  await hub.getByRole('button', { name: 'View hub' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('region', { name: 'Latest resource sample' })).toContainText('46.0%')
+  await expect(dialog.getByText('150.0 %', { exact: true })).toBeVisible()
+  cpu = 34; observed = '2026-11-28T12:13:07Z'
+  await page.clock.runFor(3000)
+  await expect(dialog.getByRole('region', { name: 'Latest resource sample' })).toContainText('68.0%')
+  await expect(dialog.getByRole('region', { name: 'Latest resource sample' })).toContainText('14:13:07')
+  await expect(dialog.getByText('150.0 %', { exact: true })).toBeVisible()
+})
+
+for (const interact of [false, true]) {
+  test(`visible live metrics ${interact ? 'extend only after trusted input' : 'expire after ten passive minutes'}`, async ({ context, page }) => {
+    let now = Date.now()
+    const mock = await mockAdmin(context, { clock: () => now })
+    const viewers: string[] = []
+    await context.route('**/api/v1/owner/technical/live-view/', route => {
+      if (route.request().method() === 'POST') {
+        viewers.push(route.request().postDataJSON().action)
+        return route.fulfill({ status: now < mock.state.deadline ? 204 : 403, json: undefined })
+      }
+      return route.fulfill(now < mock.state.deadline ? { json: { services: [], freshness: 'live' } } : { status: 403, json: { detail: 'Owner session ended.' } })
+    })
+    await page.clock.install({ time: now })
+    await go(page, '/technical')
+    await expect(page.getByRole('heading', { name: 'Technical', exact: true })).toBeVisible()
+    await expect.poll(() => viewers).toContain('open')
+    now += 540_000
+    await page.clock.fastForward(540_000)
+    await expect.poll(() => viewers).toContain('renew')
+    expect(await page.evaluate(() => document.hidden)).toBe(false)
+    expect(mock.calls.filter(call => call.path.endsWith('/session/activity/'))).toHaveLength(0)
+    if (interact) {
+      await page.getByRole('button', { name: 'Refresh health' }).click()
+      await expect.poll(() => mock.calls.filter(call => call.path.endsWith('/session/activity/')).length).toBe(1)
+    }
+    now += 61_000
+    await page.clock.fastForward(61_000)
+    if (interact) {
+      await expect(page.getByRole('heading', { name: 'Technical', exact: true })).toBeVisible()
+      now += 540_000
+      await page.clock.fastForward(540_000)
+    }
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+    expect(mock.calls.filter(call => call.path.endsWith('/session/activity/'))).toHaveLength(interact ? 1 : 0)
+  })
+}
+
+test('stale monitoring shows an unavailable running count while API metrics stay visible', async ({ context, page }) => {
+  await mockAdmin(context)
+  await context.route('**/api/v1/owner/technical/summary/', route => route.fulfill({ json: {
+    services: [{ service: 'hub', state: 'unknown', health: 'unknown', stale: true, observed_at: '2026-11-08T13:16:00Z' }],
+    dependencies: { database: { status: 'healthy', latency_ms: 4 } },
+    agent: { status: 'stale', last_seen_at: '2026-11-08T13:16:00Z' }, worker: {}, backlog: { due: 2 }, incidents_open: 1,
+  } }))
+  await go(page, '/technical')
+  await expect(page.getByText('Monitoring disconnected.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Running count unavailable')).toBeVisible()
+  await expect(page.getByText('0 / 1', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('API response p95')).toBeVisible()
 })
 test('technical tabs support keyboard navigation and incident acknowledgment is explicit', async ({ context, page }) => {
   const mock = await mockAdmin(context); await go(page, '/technical'); const health = page.getByRole('tab', { name: 'Health', exact: true }); await health.focus(); await health.press('ArrowRight'); await expect(page.getByRole('tab', { name: 'Usage', exact: true })).toBeFocused(); await page.getByRole('tab', { name: 'Incidents', exact: true }).click(); await page.getByRole('button', { name: 'View Fictional service issue' }).click(); const dialog = page.getByRole('dialog'); await dialog.getByRole('button', { name: 'Acknowledge incident' }).click(); await expect(dialog.getByText('ACKNOWLEDGED', { exact: true })).toBeVisible(); expect(mock.calls.find(call => call.method === 'PATCH')?.body).toEqual({ status: 'ACKNOWLEDGED' })
@@ -432,4 +659,55 @@ test.describe('Overview history and collection periods', () => {
     await expect(outcomes.getByText('2 records', { exact: true })).toBeVisible()
     expect(requested).toEqual(expect.arrayContaining(['month', 'all', 'year']))
   })
+})
+
+test('Owner can preview and save the pickup policy from Orders & payments', async ({ context, page }) => {
+  const mock = await mockAdmin(context)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await go(page, '/orders')
+  await expect(page.getByText('24-hour collection active')).toBeVisible()
+  await page.getByRole('button', { name: 'Edit policy' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit collection policy' })
+  await editor.getByRole('switch', { name: /Flexible collection/ }).check()
+  await editor.getByLabel('Stock hold (hours)').fill('48')
+  await expect(editor.getByText('Stock held for 48 hours')).toBeVisible()
+  await editor.getByLabel('Collection window (days)').fill('1')
+  await expect(editor.getByRole('button', { name: 'Save policy' })).toBeDisabled()
+  await editor.getByLabel('Collection window (days)').fill('60')
+  await editor.getByRole('button', { name: 'Save policy' }).click()
+  await expect(page.getByText('Flexible collection active')).toBeVisible()
+  await expect(page.getByText('Collect within 60 days')).toBeVisible()
+  const saved = mock.calls.find(call => call.method === 'PATCH' && call.path.endsWith('/collection-policy/'))
+  expect(saved?.body).toMatchObject({ enabled: true, reservation_seconds: 48 * 3600, window_seconds: 60 * 86400, revision: 0 })
+  expect(saved?.headers['x-csrftoken']).toBe('csrf-current')
+})
+
+test('Owner opens the reservation queue from Overview and approves the reviewed offer', async ({ context, page }) => {
+  await mockAdmin(context)
+  const queue = { id: 1, order_id: order.id, order_number: order.order_number, customer_name: 'Fictional Customer',
+    kiosk: 'HAVE Mark II', mode: 'RESERVE_AGAIN', created_at: new Date().toISOString() }
+  const pack = { line_id: 1, name_en: 'Demo medicine', name_ar: 'دواء تجريبي', quantity: 1 }
+  const until = new Date(Date.now() + 3 * 86400000).toISOString()
+  let decision: Record<string, unknown> | null = null
+  await context.route('**/owner/orders/reservation-requests/?*', route => route.fulfill({
+    json: { items: decision ? [] : [queue], total: decision ? 0 : 1, page: 1, page_size: 25 },
+  }))
+  await context.route('**/owner/orders/reservation-requests/1/', route => {
+    if (route.request().method() === 'POST') decision = route.request().postDataJSON()
+    return route.fulfill({ json: { ...queue, status: decision ? 'APPROVED' : 'PENDING',
+      availability: 'AVAILABLE', offer: 'fixture', reserved_until: until, deadline: until,
+      proposed_until: until, approved_until: decision ? until : null, changed: false,
+      reason: 'Travelling this weekend', requested_items: [pack], items: [pack], approved_items: decision ? [pack] : [] } })
+  })
+  await go(page, '/')
+  await page.getByRole('link', { name: /Reservation requests/ }).click()
+  await expect(page.getByText('Fictional Customer', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: `View request for ${order.order_number}` }).click()
+  const review = page.getByRole('region', { name: 'Reservation request' })
+  await expect(review.getByText('Travelling this weekend')).toBeVisible()
+  await review.getByRole('button', { name: 'Accept', exact: true }).click()
+  await expect(review.getByText(/confirmation email has been queued/)).toBeVisible()
+  expect(decision).toEqual({ decision: 'accept', offer: 'fixture' })
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await expect(page.getByText('No requests awaiting review')).toBeVisible()
 })

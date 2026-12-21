@@ -61,6 +61,27 @@ class Observation(models.Model):
         constraints = [models.UniqueConstraint(fields=["minute", "kind", "target"], name="observability_observation_unique")]
 
 
+class FrontendMaintenance(models.Model):
+    class App(models.TextChoices):
+        HUB = "hub", "Hub"
+        KIOSK = "kiosk", "Terminal"
+        ADVISOR = "advisor", "Advisor"
+        ADMIN = "admin", "Admin"
+
+    class Mode(models.TextChoices):
+        LIVE = "live", "Live"
+        DRAINING = "draining", "Finishing active sessions"
+        MAINTENANCE = "maintenance", "In maintenance"
+
+    app = models.CharField(max_length=8, choices=App.choices, primary_key=True)
+    mode = models.CharField(max_length=12, choices=Mode.choices, default=Mode.LIVE)
+    requested_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "observability_frontend_maintenance"
+
+
 class ServiceActionJob(models.Model):
     class Status(models.TextChoices):
         QUEUED = "QUEUED"

@@ -1,3 +1,4 @@
+import { BrandLoading, PageLoadFailure, RefreshFailure } from '@have/shared/brand'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { hubPurchaseApi, type PurchaseTerminal } from '@have/shared/api/purchase'
@@ -13,12 +14,13 @@ const unavailable = (item: PurchaseTerminal) => item.is_disabled || item.mainten
 
 export function TerminalsPage() {
   const { t, i18n } = useTranslation('hubPurchase'), { session, customer } = useSession(), { selectTerminal, terminal } = useHubCatalogue(), navigate = useNavigate()
-  const [items, setItems] = useState<PurchaseTerminal[]>([]), [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [attempt, retry] = useState(0)
+  const [items, setItems] = useState<PurchaseTerminal[] | null>(null), [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [attempt, retry] = useState(0)
   const [pendingSerial, setPendingSerial] = useState<string | null>(null)
   useScreenReady(!loading && !failed)
+  useEffect(() => { setItems(null); setFailed(false); setPendingSerial(null) }, [customer?.id])
   useEffect(() => {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>, flight = false
-    setLoading(true); setFailed(false); setItems([]); setPendingSerial(null)
+    setLoading(true)
     const load = async (background = false) => {
       if (flight || controller.signal.aborted || document.visibilityState !== 'visible') return
       clearTimeout(timer); flight = true
@@ -36,10 +38,11 @@ export function TerminalsPage() {
     if (unavailable(item) || failed) return
     selectTerminal(item); navigate('/browse/categories')
   }
-  const pending = items.find(item => item.serial_number === pendingSerial)
+  const pending = items?.find(item => item.serial_number === pendingSerial)
+  if (failed && !items) return <PageLoadFailure app="hub" />
   return <section className="hub-terminal-picker"><Link to="/dashboard">← {t('home')}</Link><h1>{t('chooseTerminal')}</h1><p className="hub-muted">{t('chooseTerminalDescription')}</p>
-    {failed && <Alert>{t('unavailable')} <Button onClick={() => retry(value => value + 1)}>{t('refresh')}</Button></Alert>}
-    {loading ? <p role="status">{t('loading')}</p> : !failed && !items.length ? <p>{t('noTerminals')}</p> : <div className="hub-terminal-grid">{items.map(item => <button disabled={!!unavailable(item) || failed} className={`hub-terminal-option ${unavailable(item) ? 'hub-terminal-option--disabled' : ''} ${terminal?.serial_number === item.serial_number ? 'selected' : ''}`} key={item.serial_number} onClick={() => item.occupancy === 'IN_USE' ? setPendingSerial(item.serial_number) : choose(item)}>
+    {items && <RefreshFailure area="kiosks" failed={failed} pending={loading} retry={() => retry(value => value + 1)} />}
+    {!items ? <BrandLoading>{t('loading')}</BrandLoading> : !items.length ? <p>{t('noTerminals')}</p> : <div className="hub-terminal-grid">{items.map(item => <button disabled={!!unavailable(item) || failed} className={`hub-terminal-option ${unavailable(item) ? 'hub-terminal-option--disabled' : ''} ${terminal?.serial_number === item.serial_number ? 'selected' : ''}`} key={item.serial_number} onClick={() => item.occupancy === 'IN_USE' ? setPendingSerial(item.serial_number) : choose(item)}>
       <span aria-hidden="true">⌖</span><strong>{item.display_name}</strong><p>{i18n.language === 'ar' ? item.address_ar : item.address_en}</p><small dir="ltr">{item.serial_number}</small>
       {unavailable(item) ? <b className="hub-terminal-unavailable">{t(item.maintenance || item.maintenance_enabled ? 'terminalMaintenance' : 'terminalUnavailable')}</b> : <>
         <small className="hub-terminal-cart">{item.cart_available && item.cart_total_quantity !== null ? t('savedCartItems', { count: item.cart_total_quantity }) : t('savedCartUnknown')}</small>

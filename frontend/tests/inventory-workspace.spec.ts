@@ -18,10 +18,10 @@ async function inventoryFixture(context: BrowserContext) {
     { batch_id: 202, product_id: 101, quantity: 8, revision: 1, batch_number: 'PAN-LATER', expiry_date: '2027-06-01' },
     { batch_id: 203, product_id: 102, quantity: 10, revision: 1, batch_number: 'BRUFEN-BATCH', expiry_date: '2027-06-01' },
   ]
-  const slots: Slot[] = Array.from({ length: 24 }, (_, index) => ({
-    id: index + 1, slot_code: String.fromCharCode(65 + Math.floor(index / 6)) + (index % 6 + 1),
-    position: String.fromCharCode(65 + Math.floor(index / 6)) + (index % 6 + 1),
-    row: Math.floor(index / 6) + 1, column: index % 6 + 1,
+  const slots: Slot[] = Array.from({ length: 25 }, (_, index) => ({
+    id: index + 1, slot_code: String.fromCharCode(65 + Math.floor(index / 5)) + (index % 5 + 1),
+    position: String.fromCharCode(65 + Math.floor(index / 5)) + (index % 5 + 1),
+    row: Math.floor(index / 5) + 1, column: index % 5 + 1,
     product_id: 101, product_name: 'Panadol Advance', strength: '500 mg', image_url: image,
     quantity: 0, reserved_quantity: 0, capacity: index === 3 ? 40 : 20, revision: 1, batches: [],
   }))
@@ -156,8 +156,9 @@ test('expired shelves are red and require physical-removal confirmation; near ex
 
 async function openInventory(page: Page) {
   await page.goto(origin + '/inventory')
-  await expect(page.locator('.cabinet-shelf')).toHaveCount(24)
+  await expect(page.getByRole('group', { name: '5 shelves with 5 columns' }).getByRole('button')).toHaveCount(25)
   await expect(page.getByRole('button', { name: /^A1: Empty/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^E5: Empty/ })).toBeEnabled()
 }
 
 test('external catalogue fits the cabinet and turns pages without losing search or phone access', async ({ context, page }) => {
@@ -165,6 +166,11 @@ test('external catalogue fits the cabinet and turns pages without losing search 
   state.external.push(...Array.from({ length: 28 }, (_, index) => ({ ...products[0]!, id: 200 + index, product_id: 200 + index, product_name: `Medicine ${index + 1}`, sku: `MED-${index + 1}` })))
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openInventory(page)
+  const grid = page.getByRole('group', { name: '5 shelves with 5 columns' })
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  await expect(grid.getByRole('button', { name: /^E5: Empty/ })).toBeEnabled()
+  expect(await grid.evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length)).toBe(5)
+  await page.getByRole('button', { name: '2D', exact: true }).click()
   const catalogue = page.locator('.cabinet-external-panel')
   const next = page.getByRole('button', { name: 'Next medicine page', exact: true })
   await expect(next).toBeEnabled()

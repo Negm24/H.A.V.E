@@ -1,5 +1,8 @@
+import { AppBrand, SignInFeedback } from "@have/shared/brand";
+import { BusyButton } from "@have/shared/ui/controls";
+import { ApiError } from "@have/shared/api";
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { advisorApi, type RecordData } from "@have/shared/api/advisor";
 import { useTranslation } from "@have/shared/i18n";
 import { useAdvisorSession } from "../../app/session";
@@ -15,6 +18,12 @@ export function AuthPage() {
     [step, setStep] = useState<RecordData | null>(null),
     [code, setCode] = useState(""),
     [notice, setNotice] = useState("");
+  const [rejected, setRejected] = useState<"authCodeRejected" | "authCredentialsRejected" | "authChallengeExpired" | null>(null);
+  const firstField = useRef<HTMLInputElement>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (rejected && !task.busy) (step?.mfa_token ? codeField : firstField).current?.focus();
+  }, [rejected, step, task.busy]);
   const changeMode = (value: string) => {
     setMode(value);
     setData({});
@@ -22,11 +31,13 @@ export function AuthPage() {
     setCode("");
     task.setError("");
     setNotice("");
+    setRejected(null);
   };
   const field = (key: string, type = "text") => (
     <Input
       key={key}
       label={key}
+      ref={key === "phone_number" ? firstField : undefined}
       type={type}
       required
       disabled={task.busy}
@@ -102,10 +113,7 @@ export function AuthPage() {
   return (
     <main className="advisor-auth">
       <div className="advisor-auth-brand">
-        <span className="advisor-brand-mark">H⁺</span>
-        <h1>
-          H.A.V.E <span>{t("advisor")}</span>
-        </h1>
+        <div><AppBrand name={t("advisor")} size={56} /></div>
         <p>{t("patientVisit")}</p>
       </div>
       <section className="advisor-auth-card">
@@ -123,7 +131,8 @@ export function AuthPage() {
             {notice}
           </p>
         )}
-        <ErrorNotice message={task.error} />
+        {mode === "login" ? <SignInFeedback message={rejected ? t(rejected) : task.error} rejected={!!rejected} />
+          : <ErrorNotice message={task.error} />}
         {blocked ? (
           <div className="advisor-status-card">
             <h3>
@@ -145,7 +154,20 @@ export function AuthPage() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              void task.run(submit);
+              setRejected(null);
+              void task.run(submit, undefined, failure => {
+                if (mode !== "login" || !(failure instanceof ApiError) || failure.status !== 401) return;
+                if (step?.mfa_token) {
+                  setCode("");
+                  if (failure.message === "Sign-in expired. Enter your password again.") {
+                    setStep(null);
+                    setRejected("authChallengeExpired");
+                  } else setRejected("authCodeRejected");
+                } else {
+                  setData(current => ({ remember_me: current.remember_me }));
+                  setRejected("authCredentialsRejected");
+                }
+              });
             }}
           >
             {step?.secret ? (
@@ -182,6 +204,8 @@ export function AuthPage() {
                 )}
                 <Input
                   label="code"
+                  ref={codeField}
+                  disabled={task.busy}
                   value={code}
                   onChange={(event) =>
                     setCode(event.target.value.replace(/\D/g, ""))
@@ -201,17 +225,15 @@ export function AuthPage() {
                 {field("confirm_password", "password")}
               </>
             )}
-            <button className="advisor-primary" disabled={task.busy}>
+            <BusyButton className="advisor-primary" pending={task.busy}>
               {t(
-                task.busy
-                  ? "working"
-                  : step
+                step
                     ? "verify"
                     : mode === "login"
                       ? "signIn"
                       : "continue",
               )}
-            </button>
+            </BusyButton>
           </form>
         )}
         <div className="advisor-auth-links">

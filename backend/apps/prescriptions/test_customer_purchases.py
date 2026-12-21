@@ -42,6 +42,92 @@ class CustomerPurchaseTests(TestCase):
             idempotency_key=str(uuid4()), prescription_selection=[{"line_id":self.line.pk,"quantity":quantity}])
         return reserve_order(**(values | changes))
 
+    def test_fleet_coverage_matches_detail_and_has_bounded_queries(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from .customer_services import collection_coverage, customer_data
+        self.rx = claim(self.user, self.rx.pk)
+        with CaptureQueriesContext(connection) as before:
+            rows = collection_coverage(self.rx)
+        for row in rows:
+            detail = customer_data(self.rx, Terminal.objects.get(pk=row['serial_number']))
+            needed = [line for line in detail['lines'] if line['available_packs'] > 0]
+            expected = 'all' if needed and all(line['purchase_limit'] >= line['available_packs'] for line in needed) else 'some' if any(line['purchase_limit'] for line in needed) else 'none'
+            self.assertEqual(row['coverage'], expected)
+        for index in range(8):
+            Terminal.objects.create(serial_number=f'COVERAGE-{index}', display_name='Fictional',
+                latitude=30, longitude=31)
+        with CaptureQueriesContext(connection) as after:
+            collection_coverage(self.rx)
+        self.assertEqual(len(before), len(after))
+        self.reserve(2)
+        rows = collection_coverage(self.rx)
+        detail = customer_data(self.rx, self.terminal)
+        self.assertEqual(detail['lines'][0]['available_packs'], 1)
+        self.assertEqual(next(row['coverage'] for row in rows if row['serial_number'] == self.terminal.pk), 'all')
+        self.terminal.maintenance_enabled = True
+        self.terminal.save()
+        self.assertEqual(next(row['coverage'] for row in collection_coverage(self.rx) if row['serial_number'] == self.terminal.pk), 'none')
+
+    def test_coverage_endpoint_requires_ownership(self):
+        api = APIClient()
+        url = f"/api/v1/hub/prescriptions/{self.rx.pk}/coverage/"
+        self.assertEqual(api.get(url).status_code, 401)
+        with patch("apps.accounts.security.authentication.HubAuthentication.authenticate", return_value=(self.user, None)):
+            self.assertEqual(api.get(url).status_code, 404)
+            claim(self.user, self.rx.pk)
+            response = api.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('coverage', response.data[0])
+            self.assertNotIn('lines', response.data[0])
+            self.rx.customer = None
+            self.rx.disputed = True
+            self.rx.save()
+            self.assertEqual(api.get(url).status_code, 404)
+
+    def test_hub_prescription_history_filters_before_paging_and_omits_details(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        api = APIClient()
+        url = "/api/v1/hub/prescriptions/history/"
+        self.assertEqual(api.get(url).status_code, 401)
+        self.rx.snapshot["doctor"].update(first_name="Example", last_name="Doctor")
+        self.rx.snapshot["clinic"]["address"] = "Example clinic address"
+        self.rx.save(update_fields=["snapshot"])
+        with patch("apps.accounts.security.authentication.HubAuthentication.authenticate", return_value=(self.user, None)):
+            unclaimed = api.get(url, {"view": "unclaimed"})
+            self.assertEqual(unclaimed.data["unclaimed"][0]["id"], str(self.rx.pk))
+            self.assertNotIn("doctor", unclaimed.data["unclaimed"][0])
+            claim(self.user, self.rx.pk)
+            with CaptureQueriesContext(connection) as short:
+                before = api.get(url, {"view": "current"})
+            self.assertEqual(before.status_code, 200)
+            Prescription.objects.bulk_create([
+                Prescription(reference="HAVE-RX-" + uuid4().hex[:20], doctor=self.rx.doctor,
+                    customer=self.user.customer, patient_phone_number=self.user.phone_number,
+                    expires_at=timezone.now() - timedelta(days=1), snapshot=self.rx.snapshot)
+                for _ in range(101)
+            ])
+            with CaptureQueriesContext(connection) as long:
+                current = api.get(url, {"view": "current"})
+            self.assertEqual(len(short), len(long))
+            self.assertEqual(current.data, before.data)
+            self.assertEqual(current.data["prescriptions"][0]["id"], str(self.rx.pk))
+            previous = api.get(url, {"view": "previous"})
+            self.assertEqual(previous.data["next"], 2)
+            self.assertEqual(len(previous.data["prescriptions"]), 20)
+            self.assertNotIn("patient", previous.data["prescriptions"][0])
+            self.assertNotIn("lines", previous.data["prescriptions"][0])
+
+    def test_collection_locations_expose_stored_coordinates(self):
+        from decimal import Decimal
+        from apps.terminals.services.discovery_services import collection_terminals
+        rows = collection_terminals(self.user.pk)
+        row = next(item for item in rows if item['serial_number'] == self.terminal.pk)
+        self.assertEqual(Decimal(row['latitude']), self.terminal.latitude)
+        self.assertEqual(Decimal(row['longitude']), self.terminal.longitude)
+
     def test_claim_requires_exact_verified_phone_and_is_explicit_idempotent(self):
         with self.assertRaises(AuthError):
             self.reserve()
@@ -90,6 +176,25 @@ class CustomerPurchaseTests(TestCase):
         with self.assertRaises(AuthError):
             self.reserve(quantity=1)
 
+    def test_paid_supply_stays_active_until_collected_then_fulfils(self):
+        from .customer_services import customer_data
+        self.line.refills = 0
+        self.line.save()
+        self.rx = claim(self.user, self.rx.pk)
+        order = self.reserve(quantity=3)
+        mark_paid(order.pk)
+        data = customer_data(self.rx)
+        self.assertEqual(data['status'], 'ACTIVE')
+        self.assertEqual(data['lines'][0]['available_packs'], 0)
+        self.assertEqual(data['lines'][0]['held_packs'], 3)
+        self.assertIsNotNone(data['order_summaries'][0]['paid_at'])
+        self.assertEqual(data['order_summaries'][0]['kiosk_name'], self.terminal.display_name)
+        fulfil_order(order.pk)
+        data = customer_data(self.rx)
+        self.assertEqual(data['status'], 'FULFILLED')
+        self.assertEqual(data['lines'][0]['held_packs'], 0)
+        self.assertEqual(data['order_summaries'][0]['status'], 'COMPLETED')
+
     def test_identical_retry_and_changed_selection_conflict(self):
         claim(self.user, self.rx.pk)
         key = str(uuid4())
@@ -129,6 +234,37 @@ class CustomerPurchaseTests(TestCase):
         mark_paid(order.pk)
         return order
 
+    @override_settings(FLEXIBLE_COLLECTION_ENABLED=True)
+    def test_partial_flexible_pickup_keeps_outstanding_allowance_until_prescription_expiry(self):
+        from apps.orders.services.collection_services import confirm_locked, lock_machines, quote_locked, release_due_collection_stock
+        from apps.terminals.models import TerminalSlot
+        from apps.terminals.services.inventory_services import set_stock
+        from django.db import transaction
+
+        self.rx.expires_at = timezone.now() + timedelta(days=5)
+        self.rx.save(update_fields=["expires_at"])
+        order = self.paid()
+        order.refresh_from_db()
+        self.assertEqual(order.collection_deadline, self.rx.expires_at)
+        other = Terminal.objects.create(serial_number="RX-OTHER", display_name="Alternate",
+            address_en="Test", address_ar="تجريبي", latitude=0, longitude=0, device_credential_hash="1" * 64)
+        slot = TerminalSlot.objects.create(terminal=other, slot_code="A1", product=self.product, capacity=5)
+        set_stock(slot_id=slot.pk, batch=self.batch, quantity=1)
+        with transaction.atomic():
+            locked = Order.objects.select_for_update().get(pk=order.pk)
+            machine = lock_machines(locked, other)
+            quote = quote_locked(locked, machine, "test")
+            confirm_locked(locked, machine, "test", quote["quote"])
+        release_due_collection_stock(order.collection_reserved_until)
+        self.assertEqual(line_balance(self.line)["dispensed_packs"], 1)
+        self.assertEqual(line_balance(self.line)["held_packs"], 1)
+        self.assertEqual(line_balance(self.line)["available_packs"], 1)
+        with patch("django.utils.timezone.now", return_value=self.rx.expires_at):
+            cancel_invalid_paid_orders()
+        order.refresh_from_db()
+        self.assertEqual(order.status, "CANCELLED")
+        self.assertEqual(line_balance(self.line)["held_packs"], 0)
+
     @patch("apps.orders.services.pickup_services.live_session", return_value=False)
     def test_pickup_is_order_scoped_one_use_and_confirmation_required(self, _live):
         order = self.paid()
@@ -155,12 +291,14 @@ class CustomerPurchaseTests(TestCase):
         self.assertEqual(order.status,"PENDING")
         with self.assertRaises(AuthError):
             pickup(self.terminal,code,"confirm")
+        PickupPass.objects.filter(order=order).update(created_at=timezone.now() - timedelta(seconds=10))
         self.assertNotEqual(issue_pass(self.user,order.pk)["code"],code)
 
     @patch("apps.orders.services.pickup_services.live_session", return_value=False)
     def test_pass_expiry_replacement_wrong_machine_and_cancellation(self, _live):
         order = self.paid()
         old = issue_pass(self.user,order.pk)["code"]
+        PickupPass.objects.filter(order=order).update(created_at=timezone.now() - timedelta(seconds=10))
         code = issue_pass(self.user,order.pk)["code"]
         with self.assertRaises(AuthError):
             pickup(self.terminal,old,"scan")
@@ -171,6 +309,7 @@ class CustomerPurchaseTests(TestCase):
         PickupPass.objects.filter(order=order,status="ISSUED").update(expires_at=timezone.now()-timedelta(seconds=1))
         with self.assertRaises(AuthError):
             pickup(self.terminal,code,"scan")
+        PickupPass.objects.filter(order=order).update(created_at=timezone.now() - timedelta(seconds=10))
         code = issue_pass(self.user,order.pk)["code"]
         pickup(self.terminal,code,"scan")
         cancel_order(order.pk)

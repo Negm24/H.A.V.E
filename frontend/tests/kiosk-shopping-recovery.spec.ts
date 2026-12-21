@@ -2,12 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 const origin = 'http://localhost:5173'
 const orderId = '11111111-2222-4333-8444-555555555555'
+const anotherOrderId = '11111111-2222-4333-8444-555555555556'
 const customer = { id: 'HAV-C876-000000000024', account_type: 'CUSTOMER', first_name: 'Kiosk', last_name: 'Tester', phone_number: '+201099998876', email: 'kiosk-tester@example.test', date_of_birth: '24-01-2005', phone_verified_at: '2026-10-10T00:00:00Z' }
 
-async function fixture(page: Page, options: { stale?: boolean; missing?: boolean; returnedCustomer?: boolean; expiredSession?: boolean; arabic?: boolean; unpaidCue?: boolean; mixedCue?: boolean; noOrders?: boolean } = {}) {
+async function fixture(page: Page, options: { stale?: boolean; missing?: boolean; returnedCustomer?: boolean; expiredSession?: boolean; arabic?: boolean; unpaidCue?: boolean; mixedCue?: boolean; noOrders?: boolean; severalReady?: boolean; unavailableSummary?: boolean } = {}) {
   const calls: { path: string; body: Record<string, unknown> | null }[] = []
   const product = { id: 1, sku: 'TEST-SHOPPING', category_id: 1, name_en: 'Test purchase item', name_ar: 'منتج شراء تجريبي', active_ingredient: 'Demo', strength: '5 mg', dosage_form: 'Tablets', pack_description: '12 tablets', usage_instructions_en: 'Test only', usage_instructions_ar: 'للتجربة فقط', warnings_en: 'Demonstration', warnings_ar: 'تجريبي', symptom_tags: [], price: '18.50', currency: 'EGP', requires_prescription: false, max_quantity_per_order: null, stock_quantity: 12, quantity_limit: 12, image_url: null }
   let quantity = 0, revision = 0
+  let summaryFails = options.unavailableSummary
   const cart = () => ({ items: quantity ? [{ product_id: 1, product, quantity, unit_price: '18.50', line_total: (quantity * 18.5).toFixed(2), issues: [] }] : [], total_quantity: quantity, subtotal: (quantity * 18.5).toFixed(2), total: (quantity * 18.5).toFixed(2), currency: 'EGP', has_issues: false, version: `v${revision}`, created_at: null, updated_at: null, expires_at: null, comparison_required: false, adoption_notice: null })
   let order = { id: orderId, order_number: 'HAVE-TEST-RECOVERY', status: 'PENDING', channel: 'TERMINAL', customer_id: null, terminal: { serial_number: 'HAVE-TEST-001', display_name: 'HAVE Mark I', address_en: 'Test address', address_ar: 'عنوان تجريبي' }, currency: 'EGP', subtotal: '18.50', total: '18.50', customer_payable_amount: '18.50', total_paid: '0.00', total_refunded: '0.00', email_receipt_to: 'guest@example.test', language: 'en', print_requested: true, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 900_000).toISOString(), paid_at: null, collection_deadline: null, completed_at: null, cancellation_reason: '', can_collect: false, can_resume: true, payment_state: 'AWAITING_PAYMENT', collection_required: false, cart_preserved: false, simulated: true, items: [{ id: 'line-1', product_id: 1, name_en: product.name_en, name_ar: product.name_ar, pack_description: product.pack_description, unit_price: '18.50', quantity_requested: 1, quantity_dispensed: 0, line_total: '18.50', dispense_status: 'PENDING' }], receipt: null }
   await page.route('**/api/v1/**', async route => {
@@ -23,7 +25,18 @@ async function fixture(page: Page, options: { stale?: boolean; missing?: boolean
     else if (path.endsWith('/cart/version/')) response = { version: cart().version }
     else if (path.includes('/cart/items/')) { quantity = body.quantity; revision++; response = cart() }
     else if (path.endsWith('/cart/')) { if (method === 'DELETE') { quantity = 0; revision++ }; response = cart() }
-    else if (path.endsWith('/orders/summary/')) response = options.noOrders ? { awaiting_collection_count: 0, at_terminal_count: 0, elsewhere_count: 0, collection_terminals: [], awaiting_payment_count: 0, attention_count: 0 } : options.mixedCue ? { awaiting_collection_count: 1, at_terminal_count: 1, elsewhere_count: 0, collection_terminals: [{ serial_number: 'HAVE-TEST-001', display_name: 'HAVE Mark I', count: 1 }], awaiting_payment_count: 1, attention_count: 2 } : options.unpaidCue ? { awaiting_collection_count: 0, at_terminal_count: 0, elsewhere_count: 0, collection_terminals: [], awaiting_payment_count: 2, attention_count: 2 } : { awaiting_collection_count: 2, at_terminal_count: 1, elsewhere_count: 1, collection_terminals: [{ serial_number: 'HAVE-TEST-001', display_name: 'HAVE Mark I', count: 1 }, { serial_number: 'HAVE-TEST-002', display_name: 'HAVE Mark II', count: 1 }] }
+    else if (path.endsWith('/orders/summary/')) {
+      if (summaryFails) { status = 503; response = {} }
+      else {
+        const here = options.noOrders || options.unpaidCue ? 0 : options.severalReady ? 2 : 1
+        const elsewhere = options.noOrders || options.unpaidCue || options.mixedCue || options.severalReady ? 0 : 1
+        const unpaid = options.unpaidCue ? 2 : options.mixedCue ? 1 : 0
+        const elsewhereTerminal = { serial_number: 'HAVE-TEST-002', display_name: 'HAVE Mark II', count: 1 }
+        response = { awaiting_collection_count: here + elsewhere, at_terminal_count: here, elsewhere_count: elsewhere,
+          collection_terminals: elsewhere ? [elsewhereTerminal] : [], ready_elsewhere_terminals: elsewhere ? [elsewhereTerminal] : [],
+          ready_order_id: here === 1 ? orderId : null, awaiting_payment_count: unpaid, attention_count: here + elsewhere + unpaid }
+      }
+    }
     else if (path.endsWith('/result/')) response = { ...order, status: 'COMPLETED', paid_at: new Date().toISOString(), total_paid: '18.50', can_continue_session: !options.expiredSession, language: options.arabic ? 'ar' : 'en' }
     else if (path.endsWith('/result/continue/')) response = { session_id: 'shopping-test', session_token: 'return-session-token', token_type: 'Bearer', idle_expires_in: 180, session_expires_in: 300, language: options.arabic ? 'ar' : 'en', ...(options.returnedCustomer ? { customer } : {}) }
     else if (path.endsWith('/result/end/') || path.endsWith('/result/activity/')) status = 204
@@ -40,11 +53,20 @@ async function fixture(page: Page, options: { stale?: boolean; missing?: boolean
       if (options.missing) { status = 409; response = { detail: 'Payment is still being checked.', code: 'PAYMENT_CHECKING' } }
       else { order = { ...order, status: 'CANCELLED', payment_state: 'FAILED', can_resume: false }; response = order }
     }
-    else if (path.endsWith('/orders/')) response = [order]
+    else if (path.endsWith('/orders/history/')) {
+      const view = new URL(request.url()).searchParams.get('view')
+      const paid = { ...order, paid_at: new Date().toISOString(), collection_deadline: new Date(Date.now() + 3600_000).toISOString(),
+        collection_required: true, can_collect: true, payment_state: 'PAID' }
+      response = { results: view === 'ready' ? [paid, { ...paid, id: anotherOrderId, order_number: 'HAVE-TEST-SECOND' }]
+        : view === 'elsewhere' ? [{ ...paid, id: anotherOrderId, can_collect: false, terminal: { ...order.terminal, display_name: 'HAVE Mark II' } }] : [order], next: null }
+    }
     else if (path.endsWith(`/orders/${orderId}/`)) response = order
+    else if (path.endsWith(`/orders/${anotherOrderId}/`)) response = { ...order, id: anotherOrderId, paid_at: new Date().toISOString(),
+      collection_deadline: new Date(Date.now() + 3600_000).toISOString(), collection_required: true, can_collect: false,
+      payment_state: 'PAID', terminal: { ...order.terminal, display_name: 'HAVE Mark II' } }
     await route.fulfill({ status, contentType: 'application/json', body: status === 204 ? '' : JSON.stringify(response) })
   })
-  return { calls, changeCart: (value: number) => { quantity = value; revision++ } }
+  return { calls, recoverSummary: () => { summaryFails = false }, changeCart: (value: number) => { quantity = value; revision++ } }
 }
 
 async function guestReview(page: Page) {
@@ -81,33 +103,52 @@ test('payment result End session closes its proof and expired authentication can
   await expect.poll(() => calls.filter(call => call.path.endsWith('/result/end/')).length).toBe(1)
 })
 
-test('awaiting payment attracts attention without claiming that an unpaid order can be collected', async ({ page }) => {
-  await fixture(page, { unpaidCue: true }); await start(page, true)
-  const card = page.locator('.home-card--payment')
-  await expect(card.locator('.payment-warning')).toContainText('Awaiting payment · 2')
-  await expect(card.locator('.collection-count')).toHaveCount(0)
-  await expect(card).not.toHaveClass(/home-card--collection/)
-  await expect(card).not.toContainText('Ready to collect')
-  await card.click(); await expect(page.locator('.collection-count--history')).toHaveText('2')
+test('unpaid dashboard action opens the payment list without a collection action', async ({ page }) => {
+  const { calls } = await fixture(page, { unpaidCue: true }); await start(page, true)
+  await expect(page.getByRole('button', { name: /^Collect order/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /Awaiting payment · 2/ }).click()
+  await expect(page).toHaveURL(/view=unpaid/)
+  await expect(page.getByRole('heading', { name: 'Awaiting payment' })).toBeVisible()
+  await expect(page.locator('.terminal-order-row')).toHaveCount(1)
+  expect(calls.filter(call => call.path.endsWith('/orders/history/'))).toHaveLength(1)
+  expect(calls.filter(call => call.path.endsWith(`/orders/${orderId}/`))).toHaveLength(0)
 })
 
-for (const arabic of [false, true]) test(`ready and unpaid orders have separate counts and bottom warning ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 600 }); await fixture(page, { mixedCue: true }); await start(page, true, arabic)
-  const card = page.locator('.home-card--collection'), warning = card.locator('.payment-warning')
-  await expect(card.locator('.collection-count')).toHaveText('1')
-  await expect(warning).toContainText('1')
-  await expect(card.locator('.collection-cue')).not.toContainText(arabic ? 'الدفع' : 'payment')
-  const outer = (await card.boundingBox())!, inner = (await warning.boundingBox())!
-  expect(outer.y + outer.height - inner.y - inner.height).toBeLessThanOrEqual(22)
-  expect(arabic ? inner.x - outer.x : outer.x + outer.width - inner.x - inner.width).toBeLessThanOrEqual(25)
-  await fits(page)
-  await page.screenshot({ path: `test-results/kiosk-separated-attention-${arabic ? 'ar' : 'en'}.png` })
-  await card.click(); await expect(page.locator('.collection-count--history')).toHaveText('2')
+for (const arabic of [false, true]) test(`collection and payment are separate dashboard actions in ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
+  await fixture(page, { mixedCue: true }); await start(page, true, arabic)
+  const ready = page.getByRole('button', { name: arabic ? /^استلام الطلب/ : /^Collect order/ })
+  const unpaid = page.getByRole('button', { name: arabic ? /مراجعة عمليات الدفع غير المكتملة/ : /Review unfinished payments/ })
+  await expect(ready).toBeInViewport({ ratio: 1 }); await expect(unpaid).toBeInViewport({ ratio: 1 }); await fits(page)
+  if (process.env.E2E_VISUAL === 'true') await page.screenshot({ path: `test-results/kiosk-dashboard-${arabic ? 'ar' : 'en'}.png` })
+  await ready.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp('/profile/orders/' + orderId + '$'))
+  await expect(page.getByRole('heading', { name: arabic ? 'تفاصيل الطلب' : 'Order details' })).toBeVisible()
 })
 
-test('zero ready and unpaid orders show no attention badges', async ({ page }) => {
+test('several orders ready here open the ready list', async ({ page }) => {
+  await fixture(page, { severalReady: true }); await start(page, true)
+  await page.getByRole('button', { name: /^Collect order/ }).click()
+  await expect(page).toHaveURL(/view=ready/)
+  await expect(page.getByRole('heading', { name: 'Ready at this kiosk' })).toBeVisible()
+  await expect(page.locator('.terminal-order-row')).toHaveCount(2)
+})
+
+test('zero ready and unpaid orders show no order actions', async ({ page }) => {
   await fixture(page, { noOrders: true }); await start(page, true)
-  await expect(page.locator('.collection-cue,.payment-warning')).toHaveCount(0)
+  await expect(page.locator('.dashboard-order-actions')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /My profile/ })).toBeVisible()
+})
+
+test('dashboard stays usable on a failed summary and retries only the order check', async ({ page }) => {
+  const { recoverSummary } = await fixture(page, { unavailableSummary: true }); await start(page, true)
+  const retry = page.getByRole('button', { name: 'Retry order check' })
+  await expect(retry).toBeVisible()
+  await expect(page.getByRole('button', { name: /My profile/ })).toBeVisible()
+  recoverSummary()
+  await retry.click()
+  await expect(retry).toBeHidden()
+  await expect(page.getByRole('button', { name: /^Collect order/ })).toBeVisible()
 })
 
 test('late receipt activity denial cannot reset an explicit session handoff', async ({ page }) => {
@@ -164,22 +205,23 @@ async function start(page: Page, customerLogin = false, arabic = false) {
   await page.getByLabel(arabic ? 'رقم الهاتف المصري' : 'Egyptian phone number').fill('01099998876')
   await page.getByRole('button', { name: arabic ? 'إدخال الرمز' : 'Enter PIN', exact: true }).click()
   await page.getByLabel(arabic ? 'رمز شخصي من أربعة أرقام' : 'Four-digit PIN', { exact: true }).fill('4826')
-  await page.getByRole('button', { name: arabic ? 'تسجيل الدخول' : 'Sign in', exact: true }).click()
 }
 async function browse(page: Page, arabic = false) {
   await page.getByRole('button', { name: arabic ? /تصف.*الأدوية/ : /Browse medicines/ }).click(); await page.locator('.category-card').first().click()
 }
 async function fits(page: Page) { expect(await page.locator('.terminal-content').evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true) }
 
-for (const arabic of [false, true]) test(`collection cue distinguishes machines and profile history badge is numeric ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
+for (const arabic of [false, true]) test(`orders at another kiosk show its name in ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
   await fixture(page); await start(page, true, arabic)
-  const card = page.locator('.home-card--collection')
-  await expect(card.locator('.collection-count')).toHaveText('2')
-  await expect(card).toContainText(arabic ? 'جاهز للاستلام من هذا الجهاز' : 'ready at this kiosk')
-  await expect(card).toContainText('HAVE Mark II')
+  const elsewhere = page.getByRole('button', { name: /HAVE Mark II/ })
+  await expect(elsewhere).toBeVisible()
+  await expect(elsewhere).toContainText(arabic ? 'الاستلام من جهاز آخر' : 'Collect at another kiosk')
   await fits(page)
-  if (process.env.E2E_VISUAL === 'true') await page.screenshot({ path: `test-results/kiosk-collection-cue-${arabic ? 'ar' : 'en'}.png` })
-  await card.click(); await expect(page.locator('.collection-count--history')).toHaveText('2'); await fits(page)
+  await elsewhere.click()
+  await expect(page).toHaveURL(/view=elsewhere/)
+  await page.locator('.terminal-order-row').filter({ hasText: 'HAVE Mark II' }).click()
+  await expect(page.getByText('HAVE Mark II', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: arabic ? 'استلام الطلب' : 'Collect order', exact: true })).toHaveCount(0)
 })
 
 test('guest checkout survives in-app navigation and resumes original attempt without another checkout creation', async ({ page }) => {

@@ -7,6 +7,7 @@ import { date, number, rowId, text, useRead, useRecords, useTask } from '../../.
 import { Dialog, Empty, PageHeader, Pagination, ReadState, RecordsTable } from '../../../components/ui'
 import { rows } from '../../../components/charts'
 import { EditorForm, ImageEditor, RecordEditor, productFields, useChoices, type EditorField } from '../../catalogue/components/RecordEditor'
+import { cabinetColumns, cabinetRows } from '../cabinet-layout'
 
 export function InventoryPage() {
   const kiosks = useChoices('kiosks')
@@ -22,7 +23,7 @@ export function InventoryPage() {
     <ReadState {...kiosks} />
     <div className="cabinet-machine-select"><label>Machine<select value={serial} onChange={event => setParams({ machine: event.target.value })}>
       {(kiosks.data ?? []).map(row => <option key={String(row.serial_number)} value={String(row.serial_number)}>{text(row.display_name)} · {text(row.address_en)}</option>)}
-    </select></label><span>6 columns · 4 shelves</span></div>
+    </select></label><span>{cabinetColumns} columns · {cabinetRows} shelves</span></div>
     {serial && <CabinetWorkspace key={`${serial}:${revision}`} serial={serial} />}
     {manage && <ExternalManager close={() => { setManage(false); setRevision(before => before + 1) }} />}
   </>
@@ -100,9 +101,13 @@ function CabinetWorkspace({ serial }: { serial: string }) {
         <ReadState {...cabinet} />
         <div className="cabinet-front-stage"><div className={`cabinet-front ${view === '3d' ? 'cabinet-front--angled' : ''}`}>
           <header><strong>H.A.V.E</strong><span>AUTO PHARM</span></header>
-          <div className="cabinet-fixed-shelves" aria-label="Four shelves with six columns">{Array.from({ length: 24 }, (_, index) => {
-            const position = `${String.fromCharCode(65 + Math.floor(index / 6))}${index % 6 + 1}`
-            const current = cabinet.data?.slots.find(item => item.row === Math.floor(index / 6) + 1 && item.column === index % 6 + 1)
+          <div className="cabinet-fixed-shelves" role="group" aria-label={`${cabinetRows} shelves with ${cabinetColumns} columns`}
+            style={{ gridTemplateColumns: `repeat(${cabinetColumns}, minmax(0, 1fr))` }}>
+            {Array.from({ length: cabinetRows * cabinetColumns }, (_, index) => {
+            const row = Math.floor(index / cabinetColumns) + 1
+            const column = index % cabinetColumns + 1
+            const position = `${String.fromCharCode(64 + row)}${column}`
+            const current = cabinet.data?.slots.find(item => item.row === row && item.column === column)
             const physical = current?.quantity ?? 0
             const reserved = current?.reserved_quantity ?? 0
             const capacity = current?.capacity ?? 0
@@ -143,7 +148,7 @@ function CabinetWorkspace({ serial }: { serial: string }) {
         </div>
         <nav className="cabinet-catalogue-navigation" aria-label="Medicine catalogue pages">
           <button aria-label="Previous medicine page" disabled={external.loading || external.page <= 1} onClick={() => { setTurn('backward'); external.setPage(external.page - 1) }}>←</button>
-          <span role="status">Page {external.page} of {external.data ? Math.max(1, Math.ceil(external.data.total / external.data.page_size)) : '…'}<small>{external.data ? `${external.data.total} medicines` : 'Loading medicines…'}</small></span>
+          <span role="status">Page {external.page} of {external.data ? Math.max(1, Math.ceil(external.data.total / external.data.page_size)) : '…'}<small>{external.data ? `${external.data.total} medicines` : ''}</small></span>
           <button aria-label="Next medicine page" disabled={external.loading || !external.data || external.page >= Math.ceil(external.data.total / external.data.page_size)} onClick={() => { setTurn('forward'); external.setPage(external.page + 1) }}>→</button>
         </nav>
       </aside>
@@ -164,7 +169,7 @@ function LoadDialog({ slot, product, close, done }: { slot: CabinetSlot; product
   const preview = useRead(signal => quantity > 0 && quantity <= maximum ? ownerApi.previewLoad({ slot_id: slot.id, product_id: product.product_id ?? product.id, quantity }, signal) : Promise.resolve(null), `load-preview:${slot.id}:${product.id}:${quantity}`)
   const task = useTask()
   return <Dialog title="How many packs?" close={close} busy={task.busy}>
-    <div className="cabinet-dialog-product"><MedicineImage image={product.image_url} name={text(product.product_name)} /><div><h3>{text(product.product_name ?? product.name_en)}</h3><p>{text(product.strength, '')} · {slot.slot_code}</p></div></div>
+    <div className="cabinet-dialog-product"><MedicineImage image={product.image_url} name={text(product.product_name)} /><div><h3>{text(product.product_name ?? product.name_en)}</h3><p>{text(product.strength, '')} · {text(slot.position, slot.slot_code)}</p></div></div>
     <form onSubmit={event => {
       event.preventDefault()
       if (!submitted && (!preview.data || preview.loading || number(preview.data.quantity) !== quantity)) return
@@ -177,7 +182,7 @@ function LoadDialog({ slot, product, close, done }: { slot: CabinetSlot; product
       <ReadState {...preview} />
       {!!preview.data && <div className="cabinet-batch-preview"><strong>Take these packs from external inventory</strong>{rows(preview.data.batches).map(batch => <p key={String(batch.batch_id)}>{text(batch.batch_number, `Batch ${text(batch.batch_id)}`)} · {date(batch.expiry_date)}<b>{text(batch.quantity)} packs</b></p>)}</div>}
       {task.error && <p className="admin-error" role="alert">{task.error}</p>}
-      <div className="admin-form-actions"><Button type="button" disabled={task.busy} onClick={close}>Cancel</Button><Button variant="primary" disabled={task.busy || !preview.data || preview.loading || !!preview.error || number(preview.data.quantity) !== quantity || quantity < 1 || quantity > maximum}>Add packs</Button></div>
+      <div className="admin-form-actions"><Button type="button" disabled={task.busy} onClick={close}>Cancel</Button><Button variant="primary" pending={task.busy} disabled={!preview.data || preview.loading || !!preview.error || number(preview.data.quantity) !== quantity || quantity < 1 || quantity > maximum}>Add packs</Button></div>
     </form>
   </Dialog>
 }
@@ -195,7 +200,7 @@ function ReturnDialog({ slot, close, done }: { slot: CabinetSlot; close: () => v
   const available = (batch: AdminRecord) => Math.max(0, number(batch.quantity) - number(batch.reserved_quantity))
   const total = Object.values(quantities).reduce((sum, value) => sum + value, 0)
   return <Dialog title="Remove packs" close={close} busy={task.busy}>
-    <p><strong>{slot.product_name}</strong> · {slot.slot_code}</p>
+    <p><strong>{slot.product_name}</strong> · {text(slot.position, slot.slot_code)}</p>
     <p className="admin-muted">Return the matching batch packs to external inventory. Reserved packs stay in place.</p>
     <form onSubmit={event => {
       event.preventDefault()
@@ -209,13 +214,13 @@ function ReturnDialog({ slot, close, done }: { slot: CabinetSlot; close: () => v
       {batches.some(isExpired) && <><p className="admin-warning">Expired packs must be physically removed and kept apart from saleable stock. They return to external inventory under their original batch and cannot be loaded for sale. This shelf stays blocked until no expired packs remain. Reserved packs require order resolution first.</p><Button type="button" disabled={!!submitted} onClick={() => setQuantities(Object.fromEntries(batches.map(batch => [String(batch.batch_id), isExpired(batch) ? available(batch) : 0])))}>Select expired packs</Button></>}
       {removingExpired && <label className="admin-checkbox"><input type="checkbox" required checked={confirmed} disabled={!!submitted} onChange={event => setConfirmed(event.target.checked)} />I confirm I physically removed the selected expired packs from this machine.</label>}
       {task.error && <p className="admin-error" role="alert">{task.error}</p>}
-      <div className="admin-form-actions"><Button type="button" disabled={task.busy} onClick={close}>Cancel</Button><Button variant="primary" disabled={task.busy || total <= 0 || (removingExpired && !confirmed)}>Return {total} packs</Button></div>
+      <div className="admin-form-actions"><Button type="button" disabled={task.busy} onClick={close}>Cancel</Button><Button variant="primary" pending={task.busy} disabled={total <= 0 || (removingExpired && !confirmed)}>Return {total} packs</Button></div>
     </form>
   </Dialog>
 }
 
 function SlotDetails({ slot, close, remove, changed }: { slot: CabinetSlot; close: () => void; remove: () => void; changed: () => void }) {
-  return <Dialog title={`${slot.slot_code} · ${slot.product_name}`} close={close}><div className="cabinet-slot-summary"><MedicineImage image={slot.image_url} name={slot.product_name} /><div><h3>{slot.product_name}</h3><p>{text(slot.strength, '')}</p><strong>{slot.quantity} / {slot.capacity} packs</strong><p className="inventory-reserved">{slot.reserved_quantity} reserved</p></div></div>
+  return <Dialog title={`${text(slot.position, slot.slot_code)} · ${slot.product_name}`} close={close}><div className="cabinet-slot-summary"><MedicineImage image={slot.image_url} name={slot.product_name} /><div><h3>{slot.product_name}</h3><p>{text(slot.strength, '')}</p><strong>{slot.quantity} / {slot.capacity} packs</strong><p className="inventory-reserved">{slot.reserved_quantity} reserved</p></div></div>
     {slot.expiry_state === 'expired' && <p className="admin-error">Expired packs in this shelf block all customer purchases and collection from it. Remove the expired batches to restore eligibility. Existing manual slot settings remain unchanged.</p>}
     {slot.expiry_state === 'expiring_soon' && <p className="admin-warning">Stock expires within 30 days. Customers can still purchase eligible packs.</p>}
     <RecordsTable rows={slot.batches.filter(batch => number(batch.quantity) > 0)} columns={[{ key: 'batch_number', label: 'Batch' }, { key: 'quantity', label: 'On hand' }, { key: 'reserved_quantity', label: 'Reserved' }, { key: 'expiry_date', label: 'Expiry' }]} />

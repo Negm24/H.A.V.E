@@ -1,0 +1,10 @@
+.hub-rx-map { height:170px; background:#eeedf4; display:grid; place-items:center; color:var(--color-text-secondary); font-size:14px; }
+.hub-rx-map { position:relative; }
+.hub-rx-recenter { position:absolute; left:12px; top:12px; display:grid; place-items:center; width:44px; height:44px; border:1px solid #ffffff99; border-radius:14px; background:var(--color-primary); color:white; cursor:pointer; box-shadow:0 4px 14px #27203c30; }
+.hub-rx-recenter:hover { background:var(--color-primary-action); }
+@media(prefers-reduced-motion:no-preference) { .hub-rx-recenter { transition:background-color 180ms,box-shadow 180ms; } .hub-rx-recenter:active svg { scale:.88; transition:scale 100ms; } }
+.hub-rx-leaflet { width:100%; height:100%; min-height:170px; z-index:0; }
+.hub-rx-map-pin { color:var(--color-primary-action); filter:drop-shadow(0 2px 2px #30244550); }
+.hub-rx-map-pin svg { width:36px; height:48px; }
+.hub-rx-map .hub-rx-recenter { z-index:401; }
+.hub-rx-map .leaflet-control-attribution { font-size:10px; }

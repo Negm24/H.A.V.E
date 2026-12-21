@@ -77,7 +77,7 @@ export function useOperation() {
       mounted.current = false;
     };
   }, []);
-  async function run<T>(work: () => Promise<T>, success?: (value: T) => void) {
+  async function run<T>(work: () => Promise<T>, success?: (value: T) => void, failed?: (failure: unknown) => void) {
     if (active.current) return;
     active.current = true;
     setBusy(true);
@@ -90,8 +90,10 @@ export function useOperation() {
       if (
         mounted.current &&
         !(failure instanceof DOMException && failure.name === "AbortError")
-      )
+      ) {
         setError(localizedFailure(failure, t, i18n.language === 'ar'));
+        failed?.(failure);
+      }
     } finally {
       active.current = false;
       if (mounted.current) setBusy(false);

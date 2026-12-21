@@ -194,7 +194,12 @@ host/container measurements and fixed, journaled controls. Start it with
 It requires no Owner sign-in to collect. Docker Desktop handles daemon/core recovery.
 Do not delete its journal to retry an uncertain action.
 
-Read [the Admin guide](frontend/CODEX-Increment-5.md),
+The Docker backend serves the host agent's private WebSocket through ASGI. Its
+health check reuses successful API response evidence for ten seconds and probes
+the local health endpoint once that evidence expires. After updating the backend
+image, restart the Windows host agent to adopt the WebSocket transport.
+
+Read [the Admin guide](docs/admin-implementation-contract.md),
 [integration contract](docs/admin-implementation-contract.md) and the dated
 [verification evidence](docs/verification/2026-11-07-admin-readiness.md).
 
@@ -221,3 +226,89 @@ provide durable private storage at `DOCTOR_VERIFICATION_ROOT` and a reviewed bac
 and retention policy. The order worker performs bounded draft/deletion cleanup
 every minute; `python manage.py cleanup_doctor_registrations` is the explicit
 maintenance command. Use fictional documents in isolated tests.
+
+
+Hub prescription location cards use lazy Leaflet maps (purple pins and visible OSM
+attribution). Rebuild the frontend image after pulling dependency changes. The
+nearest full-supply kiosk notification requests device location only after consent;
+customer coordinates remain in the browser. See the [prescription agreement](docs/hub-prescriptions-pickup-contract.md).
+
+Hub paid order details put the collection countdown and pickup code above the
+assigned kiosk map. The purchase summary includes the total and receipt email.
+Verified payment consumes the matching cart version after commit. The order worker
+retries interrupted cleanup, and newer basket edits are preserved.
+
+Terminal My prescriptions is available after customer sign-in. See the Terminal
+requirements and docs/verification/2026-11-15-terminal-prescriptions.md for UI,
+API, privacy and controlled acceptance evidence.
+
+Terminal checkout update (16 November 2026) embeds Kashier TEST payment with a
+visible cancellation control and repeated, server-authorized checkout extensions.
+See the latest Terminal decisions in frontend/CODEX-Increment-2.md for timing,
+PIN verification and late-payment handling.
+
+### Brand kit and recovery pages
+
+The four apps use the shared H.A.V.E marks and locally bundled Plus Jakarta Sans.
+Loading feedback starts immediately in the pending button or content area.
+Sign-in failures use a shared tinted alert with an error accent, with a compact
+version on phones. Hub translates an active sign-in error when the language changes.
+Order and prescription details use the supplied sad mark for closed outcomes,
+including cancellation and expiry. Reduced-motion settings show the settled frown.
+Rebuild the shared frontend image after changing the brand package exports or font
+dependencies. The corporate build emits English and Arabic 404 documents.
+The preview server returns them with HTTP 404. Configure the public static host
+to serve the corresponding document for unknown paths when deploying the site.
+
+### Frontend maintenance and monitoring
+
+In **Admin → Technical → Service controls → Frontend maintenance**, start a
+maintenance window for Hub, Terminal, Advisor or Admin. Wait for **In maintenance**
+before stopping that frontend. Hub lets existing checkouts reach their result or
+original deadline. Terminal clears idle machines first and lets protected visits
+and authorized pickups finish. The gateway serves the maintenance screen
+independently of the app container. A frontend that goes down unexpectedly gets
+the branded unavailable page. The existing localhost and Tailscale URLs still apply.
+
+An existing installation needs the additive migration and the new gateway and
+observer services. Do the initial port cutover when no visit or payment is active.
+
+~~~powershell
+docker compose exec backend python manage.py migrate
+docker compose --profile frontend up -d --no-deps operations-observer frontend-gateway kiosk hub advisor admin
+~~~
+
+Start the frontend again after the update and select **Restore access**. For Admin,
+run the local command from this workspace. It checks that the app and its entry
+script are responding before reopening it. Activity records the change.
+
+~~~powershell
+docker compose exec backend python manage.py restore_frontend admin
+~~~
+
+The [Windows monitoring task](infrastructure/host-agent/README.md) collects real
+Docker state at sign-in. The Compose observer independently samples Terminal
+connections. Gaps in either history indicate missing observations.
+
+After a maintenance change commits, Redis notifies the gateway to refresh its
+saved modes. The gateway also refreshes at startup, after Redis reconnects, and
+once per minute. The gateway image installs its pinned Redis client during build.
+
+## Flexible collection pilot
+
+In Admin, open **Orders & payments → Collection policy → Edit policy**.
+Turn on **Flexible collection**, choose the stock hold and collection window,
+then select **Save policy**. The starting durations are 72 hours and 60 days.
+Admin saves the rule for newly paid customer orders. Existing orders keep their
+recorded deadlines. Keep the order worker running for stock release, reminder
+emails and deadline refunds. The pilot uses the existing simulated dispenser.
+
+Customers can request a stock-hold reset from the gear on a paid flexible
+order in Hub. Review requests from **Admin → Overview → Reservation requests**.
+Approval starts a new hold for the approved packs, capped at the recorded pickup
+deadline, and queues an email. If the hold ended, Admin can re-reserve the packs
+still available at the original kiosk. Refusal closes requests for that order.
+
+`GUEST_PRINT_ONLY_CHECKOUT` controls paper-only guest checkout. Kashier accepted
+creation of an email-free sandbox session. Leave the switch off until sandbox
+payment completion and the resulting receipt have been confirmed end to end.

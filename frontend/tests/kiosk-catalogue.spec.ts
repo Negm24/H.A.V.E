@@ -1,3 +1,4 @@
+import { checkCartHover } from './cart-visual'
 import { expect, test, type Page } from '@playwright/test'
 
 const origin = 'http://localhost:5173'
@@ -49,10 +50,42 @@ async function fits(page: Page) {
   expect(await page.locator('.terminal-content').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   expect(await page.locator('.terminal-frame').evaluate(el => el.scrollWidth <= 1024)).toBe(true)
 }
+
+test('failed initial catalogue shows recovery without a loading indicator', async ({ page }) => {
+  await fixture(page)
+  await page.route('**/terminals/catalogue/products/', route => route.fulfill({ status: 503, json: {} }))
+  await start(page)
+  await expect(page.getByRole('heading', { name: 'We couldn’t connect' })).toBeVisible()
+  await expect(page.locator('.catalogue-empty')).toHaveCount(0)
+})
+
+test('failed product refresh preserves catalogue details and retries only the product', async ({ page }) => {
+  await fixture(page)
+  let reads = 0, unavailable = true
+  await page.route('**/terminals/catalogue/products/2/', async route => {
+    reads++
+    if (unavailable) await route.fulfill({ status: 503, json: {} })
+    else await route.fallback()
+  })
+  await start(page)
+  await expect(page.locator('.category-card').first()).toBeVisible()
+  await page.locator('.category-card').first().click()
+  await page.locator('.product-card').nth(1).locator('.product-open').click()
+  const dialog = page.getByRole('dialog', { name: 'We couldn’t refresh this page.' })
+  await expect(dialog).toBeVisible()
+  await expect(page.locator('.product-detail h1')).toContainText('Demo relief 2')
+  unavailable = false
+  const beforeRetry = reads
+  await dialog.getByRole('button', { name: 'Try again' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.product-detail h1')).toContainText('Demo relief 2')
+  expect(reads).toBe(beforeRetry + 1)
+})
 for (const arabic of [false, true]) test(`catalogue grids, quantity animation, details, cart and reset ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 }); await fixture(page); await start(page, arabic)
   await expect(page.locator('.category-card')).toHaveCount(10)
   await expect(page.locator('#cart-button svg')).toBeVisible()
+  await checkCartHover(page)
   await expect(page.locator('#cart-button .have-cart-badge')).toHaveCount(0)
   await fits(page)
   const visibleCategories = await page.locator('.category-card').evaluateAll(nodes => nodes.filter(el => { const r = el.getBoundingClientRect(); return r.top >= 120 && r.bottom <= 544 }).length)
@@ -84,6 +117,44 @@ for (const arabic of [false, true]) test(`catalogue grids, quantity animation, d
   await expect(page.getByRole('button', { name: /Touch to start/ })).toBeVisible()
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
 })
+for (const arabic of [false, true]) test(`search results survive hiding the keyboard in ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  await fixture(page); await start(page, arabic)
+  await page.getByRole('button', { name: arabic ? 'بحث' : 'Search', exact: true }).click()
+  const field = page.locator('.catalogue-search input')
+  await field.fill(arabic ? 'تجريبي' : 'relief')
+  const results = page.locator('.search-results')
+  await expect(results.locator('article')).toHaveCount(10)
+  await results.evaluate(element => { element.scrollTop = 100 })
+  const before = (await results.boundingBox())!.height
+  const toggle = page.locator('.search-keyboard-toggle')
+  await toggle.focus(); await page.keyboard.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(async () => (await results.boundingBox())!.height).toBeGreaterThan(before + 120)
+  await expect(field).toHaveValue(arabic ? 'تجريبي' : 'relief')
+  await expect.poll(() => results.evaluate(element => element.scrollTop)).toBe(100)
+  await expect(page.locator('#terminal-search-keyboard')).toHaveAttribute('inert', '')
+  if (process.env.E2E_VISUAL === 'true') await page.screenshot({ path: `test-results/kiosk-search-collapsed-${arabic ? 'ar' : 'en'}.png` })
+  await page.keyboard.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#terminal-search-keyboard')).not.toHaveAttribute('inert', '')
+  await page.locator('.search-count').click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await field.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(field).toHaveValue(arabic ? 'تجريبي' : 'relief')
+  const clear = page.locator('.search-clear')
+  const bounds = (await clear.boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+  await page.mouse.down()
+  expect(await clear.evaluate(element => getComputedStyle(element).transform)).toBe('none')
+  await page.mouse.up()
+  await expect(field).toHaveValue('')
+  await expect(field).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await fits(page)
+})
+
 test('search keyboard, typo matching, details return, sort and guidance skeleton', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 }); await fixture(page); await start(page)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
@@ -91,6 +162,8 @@ test('search keyboard, typo matching, details return, sort and guidance skeleton
   await expect(page.locator('.search-result')).toHaveCount(10); await fits(page)
   if (process.env.E2E_VISUAL === 'true') await page.screenshot({ path: 'test-results/search-en.png' })
   await page.getByRole('button', { name: 'Clear search' }).click()
+  await expect(page.getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('')
+  await expect(page.locator('.search-keyboard-toggle')).toHaveAttribute('aria-expanded', 'true')
   await page.locator('.search-keyboard').getByRole('button', { name: 'd', exact: true }).click()
   await expect(page.getByRole('textbox')).toHaveValue('d')
   await page.locator('.search-result-open').first().click()
@@ -142,7 +215,6 @@ test('signed-in customer can browse, use a cart and reset without leaking identi
   await page.getByLabel('Egyptian phone number').fill('01099998876')
   await page.getByRole('button', { name: 'Enter PIN', exact: true }).click()
   await page.getByLabel('Four-digit PIN', { exact: true }).fill('4826')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Hello Kiosk' })).toBeVisible()
   await page.getByRole('button', { name: /Browse medicines/ }).click()
   await page.locator('.category-card').first().click()
@@ -185,7 +257,6 @@ for (const loginMethod of ['PIN', 'QR']) test(`guest cart is discarded after ${l
     await page.getByLabel('Egyptian phone number').fill('01099998876')
     await page.getByRole('button', { name: 'Enter PIN', exact: true }).click()
     await page.getByLabel('Four-digit PIN', { exact: true }).fill('4826')
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   } else {
     await page.getByRole('button', { name: /Or sign in with H.A.V.E Hub QR code/ }).click()
     await page.getByRole('button', { name: 'Generate QR', exact: true }).click()

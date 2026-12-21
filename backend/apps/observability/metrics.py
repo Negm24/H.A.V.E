@@ -1,6 +1,7 @@
 """Bounded, anonymous metrics. Values never contain request bodies or URLs."""
 import math
 import time
+from collections import defaultdict
 from datetime import timedelta
 
 from django.db import transaction
@@ -13,7 +14,7 @@ ROUTES = {"login", "signup", "recovery", "qr", "dashboard", "profile", "catalogu
 FEATURES = {"browse", "search", "cart", "qr_login", "checkout_start", "order_history", "login_success", "collection"}
 METRICS = {"page_view": "count", "screen_load_ms": "ms", "lcp_ms": "ms", "inp_ms": "ms", "cls": "score", "frontend_error": "count", "api_error": "count", "client_timeout": "count", "client_request_ms": "ms"} | {"feature." + name: "count" for name in FEATURES}
 BACKEND_METRICS = {"api_request_ms", "api_server_error", "api_client_rejection", "provider_timeout"}
-OUTCOMES = {"order.completed", "order.collected", "order.collection_expired", "order.cancelled", "payment.succeeded", "payment.failed", "refund.succeeded", "receipt.delivered"}
+OUTCOMES = {"order.completed", "order.collected", "order.collection_expired", "order.collection_late", "order.collection_no_stock", "order.cancelled", "payment.succeeded", "payment.failed", "refund.succeeded", "receipt.delivered"}
 RESOURCE_METRICS = {"resource." + key for key in ("cpu_percent", "memory_percent", "memory_used_bytes", "memory_total_bytes")}
 BOUNDS = (50, 100, 200, 500, 1000, 2500, 5000, 10000, 30000, 120000)
 _next_prune = 0
@@ -47,6 +48,39 @@ def record_metric(metric, app, route, value, unit=None):
         bucket = str(next((n for n in bounds if value <= n), "overflow")) if bounds else "samples"
         row.buckets[bucket] = row.buckets.get(bucket, 0) + 1
         row.save(update_fields=["count", "total", "minimum", "maximum", "buckets"])
+
+
+def record_resource_sample(minute, readings):
+    """Persist one snapshot's minute aggregates with a batched write."""
+    values_by_key = defaultdict(list)
+    for route, readings_by_metric in readings:
+        for name, value in readings_by_metric.items():
+            if value is not None:
+                values_by_key[("resource." + name, route)].append(value)
+    if not values_by_key:
+        return
+    minute = minute.replace(second=0, microsecond=0)
+    with transaction.atomic():
+        MetricBucket.objects.bulk_create([
+            MetricBucket(minute=minute, metric=metric, app="resources", route=route,
+                         unit="percent" if metric.endswith("percent") else "bytes")
+            for metric, route in sorted(values_by_key)
+        ], ignore_conflicts=True)
+        rows = MetricBucket.objects.select_for_update().filter(minute=minute, app="resources",
+            metric__in={metric for metric, _ in values_by_key},
+            route__in={route for _, route in values_by_key}).order_by("metric", "route")
+        changed = []
+        for row in rows:
+            values = values_by_key.get((row.metric, row.route))
+            if not values:
+                continue
+            row.minimum = min(row.minimum, min(values)) if row.count else min(values)
+            row.maximum = max(row.maximum, max(values)) if row.count else max(values)
+            row.count += len(values)
+            row.total += sum(values)
+            row.buckets["samples"] = row.buckets.get("samples", 0) + len(values)
+            changed.append(row)
+        MetricBucket.objects.bulk_update(changed, ["count", "total", "minimum", "maximum", "buckets"])
 
 
 def raise_incident(code, summary, target_type="app", target_id="", severity="ERROR"):

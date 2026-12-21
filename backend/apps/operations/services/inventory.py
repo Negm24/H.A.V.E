@@ -12,6 +12,7 @@ from apps.orders.models import StockReservation
 from apps.operations.models import ExternalStock, StockMovement, OwnerAction
 from apps.operations.audit import record_activity
 from apps.terminals.models import Terminal, TerminalSlot, TerminalStock
+from apps.terminals.models.terminal_slot import CABINET_COLUMNS, CABINET_SLOT_COUNT
 from .common import require_owner, require_revision, reason_text
 from .records import stock_data, reserved
 
@@ -94,7 +95,7 @@ def transfer(*, actor, slot_id, batch_id, quantity, slot_revision, external_revi
         raise AuthError("The incoming batch is expired or its product is unavailable.", 409)
     rows = list(slot.stock.select_for_update().order_by("batch_id"))
     replacement = slot.product_id != batch.product_id
-    if replacement and StockReservation.objects.filter(status="ACTIVE", order_product__terminal_stock__terminal_slot=slot).exists():
+    if replacement and StockReservation.objects.filter(status="ACTIVE", stock__terminal_slot=slot).exists():
         raise AuthError("Reserved packs prevent replacing this slot's product.", 409)
     from apps.orders.models import OrderProduct
     if replacement and OrderProduct.objects.filter(terminal_stock__terminal_slot=slot).filter(
@@ -136,8 +137,8 @@ def cabinet_data(terminal):
             "product_name": slot.product.name_en if slot.product else "Empty", "image_url": slot.product.image.url if slot.product and slot.product.image else None,
             "strength": slot.product.strength if slot.product else "", "pack_description": slot.product.pack_description if slot.product else "",
             "capacity": slot.capacity, "revision": slot.revision,
-            "row": slot.cabinet_row if terminal.layout_confirmed else index // 6 + 1 if index < 24 else None,
-            "column": slot.cabinet_column if terminal.layout_confirmed else index % 6 + 1 if index < 24 else None,
+            "row": slot.cabinet_row if terminal.layout_confirmed else index // CABINET_COLUMNS + 1 if index < CABINET_SLOT_COUNT else None,
+            "column": slot.cabinet_column if terminal.layout_confirmed else index % CABINET_COLUMNS + 1 if index < CABINET_SLOT_COUNT else None,
             "quantity": sum(b["quantity"] for b in batches), "reserved_quantity": sum(b["reserved_quantity"] for b in batches), "batches": batches})
     for slot in slots:
         slot["position"] = f'{chr(64 + slot["row"])}{slot["column"]}' if slot["row"] and slot["column"] else slot["slot_code"]
@@ -145,4 +146,4 @@ def cabinet_data(terminal):
 
 
 def save_layout(**kwargs):
-    raise AuthError("The 24 cabinet positions are fixed.", 405)
+    raise AuthError(f"The {CABINET_SLOT_COUNT} cabinet positions are fixed.", 405)

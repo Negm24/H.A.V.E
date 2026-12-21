@@ -12,6 +12,11 @@ beforeEach(() => vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ hubPub
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 it('only grants device authority to the exact supported Terminal routes', () => {
+  expect(terminalMethod('/api/v1/terminals/prescriptions/')).toBe('GET')
+  expect(terminalMethod('/api/v1/terminals/prescriptions/history/')).toBe('GET')
+  expect(terminalMethod('/api/v1/terminals/prescriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/claim/')).toBe('POST')
+  expect(terminalMethod('/api/v1/terminals/orders/prescriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/checkout/')).toBe('POST')
+  expect(terminalMethod('/api/v1/terminals/prescriptions/arbitrary/')).toBeUndefined()
   expect(terminalMethod('/api/v1/terminals/sessions/')).toBe('POST')
   expect(terminalMethod('/api/v1/auth/customers/terminal/me/')).toBe('GET')
   expect(terminalMethod('/api/v1/auth/customers/terminal/qr-login/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/complete/')).toBe('POST')
@@ -20,7 +25,9 @@ it('only grants device authority to the exact supported Terminal routes', () => 
   expect(terminalMethod('/api/v1/terminals/orders/checkout/')).toBe('POST')
   expect(terminalMethod('/api/v1/terminals/cart/version/')).toBe('GET')
   expect(terminalMethod('/api/v1/terminals/orders/summary/')).toBe('GET')
+  expect(terminalMethod('/api/v1/terminals/orders/history/')).toBe('GET')
   expect(terminalMethod('/api/v1/terminals/orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/resume/')).toBe('POST')
+  expect(terminalMethod('/api/v1/terminals/orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/collect/')).toBe('GET,POST')
   expect(terminalMethod('/api/v1/hub/cart/version/')).toBeUndefined()
   expect(terminalMethod('/api/v1/payments/return/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/')).toBeUndefined()
   expect(terminalMethod('/api/v1/terminals/orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/result/')).toBe('GET')
@@ -53,12 +60,15 @@ it('selects only an exact unique configured simulator; rejects serials, missing 
   expect(resolveTerminalCredentials({ ...simulatorConfig, TERMINAL_SERIAL: 'legacy', TERMINAL_KEY: 'legacy-key' })).toBeUndefined()
 })
 
-async function proxyResponse(contentType = 'application/json', configured = true, simulator?: string, publicRequest = false, paymentRead = false, background?: string) {
+async function proxyResponse(contentType = 'application/json', configured = true, simulator?: string, publicRequest = false,
+  paymentRead = false, background?: string, historyRead?: string) {
   vi.stubEnv('TERMINAL_SERIAL', 'TEST-001')
   vi.stubEnv('TERMINAL_KEY', configured ? 'test-installation-secret' : '')
   const calls: IncomingHttpHeaders[] = []
+  const urls: (string | undefined)[] = []
   const upstream = createServer((req, res) => {
     calls.push(req.headers)
+    urls.push(req.url)
     res.setHeader('Content-Type', contentType)
     res.end(contentType === 'application/json' ? '{"session_token":"guest"}' : '<html>debug</html>')
   })
@@ -85,6 +95,10 @@ async function proxyResponse(contentType = 'application/json', configured = true
     req.url = '/api/v1/terminals/orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/result/'
     req.headers.cookie = 'sessionid=owner; have_hub_refresh=private-hub; __Host-have_kiosk_test=gate; have_payment_' + 'a'.repeat(32) + '=receipt'
   }
+  if (historyRead) {
+    req.method = 'GET'
+    req.url = historyRead
+  }
   if (simulator !== undefined) req.headers['x-terminal-simulator'] = simulator
   let body = '', status = 200
   const res = {
@@ -95,8 +109,18 @@ async function proxyResponse(contentType = 'application/json', configured = true
   finally {
     await new Promise<void>(resolve => upstream.close(() => resolve()))
   }
-  return { calls, body, status: status === 200 ? res.statusCode : status }
+  return { calls, urls, body, status: status === 200 ? res.statusCode : status }
 }
+
+it('forwards only history filters and page numbers on the exact history routes', async () => {
+  for (const [route, view] of [['orders', 'ready'], ['prescriptions', 'previous']]) {
+    const path = '/api/v1/terminals/' + route + '/history/'
+    const query = '?view=' + view + '&page=2'
+    const { urls, status } = await proxyResponse('application/json', true, firstId, false, false, '1', path + query + '&terminal=other')
+    expect(status).toBe(200)
+    expect(urls).toEqual([path + query])
+  }
+})
 
 it('injects the installation key, drops cookies/spoofed headers and never returns the key', async () => {
   const { calls, body } = await proxyResponse()
@@ -108,7 +132,8 @@ it('injects the installation key, drops cookies/spoofed headers and never return
   expect(body).not.toContain('test-installation-secret')
 })
 it('missing configuration fails closed without forwarding a request', async () => {
-  const { calls, status } = await proxyResponse('application/json', false)
+  const { calls, status, body } = await proxyResponse('application/json', false)
+  expect(JSON.parse(body).code).toBe('terminal_setup_required')
   expect(status).toBe(503); expect(calls).toHaveLength(0)
 })
 it('does not relay debug HTML from Django', async () => {
@@ -150,6 +175,7 @@ it('routes two simulator selectors to different server-held credentials without 
     expect(body).not.toContain(key!)
   }
   const unknown = await proxyResponse('application/json', true, 'c'.repeat(32))
-  expect(unknown.status).toBe(503)
+  expect(unknown.status).toBe(404)
+  expect(JSON.parse(unknown.body).code).toBe('terminal_link_unknown')
   expect(unknown.calls).toHaveLength(0)
 })

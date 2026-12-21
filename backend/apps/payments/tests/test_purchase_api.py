@@ -1,11 +1,14 @@
 from datetime import timedelta
+import time
 from unittest.mock import patch
 from uuid import uuid4
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from apps.accounts.security.state import enforce_customer_login_limit, record_failed_login
+from apps.accounts.security.tokens import token_hash
 from apps.accounts.tests.helpers import SessionFixtures
 from apps.catalogue.models import Category, Product, ProductBatch
-from apps.terminals.models import TerminalSlot
+from apps.terminals.models import Terminal, TerminalSlot
 from apps.terminals.services.inventory_services import set_stock
 from apps.payments.services import kashier_services as provider
 from apps.payments.models import PaymentTransaction
@@ -93,6 +96,45 @@ class PurchaseApiTests(SessionFixtures, TestCase):
             self.assertEqual(self.checkout(version).status_code, 503)
         self.assertFalse(Order.objects.exists())
 
+    def test_hub_removes_only_the_selected_owned_token_after_a_fresh_lookup(self):
+        path = "/api/v1/hub/payments/cards/"
+        token = self.hub_login().data["access_token"]
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {token}"}
+        reference = provider.customer_reference(self.user.customer)
+        first_token, second_token, foreign_token = "fixture-card-a", "fixture-card-b", "fixture-foreign-card"
+        methods = [
+            {"type": "CARD", "customer": {"reference": owner}, "card": {
+                "number": "5123********0088", "cardToken": card_token, "expiry": {"month": "06", "year": "29"},
+                "nameOnCard": name,
+            }}
+            for owner, card_token, name in [
+                (reference, first_token, "Example One"), (reference, second_token, "Example Two"),
+                ("HAVE:someone-else", foreign_token, "Other Customer"),
+            ]
+        ]
+        listing = {"status": "SUCCESS", "response": {"paymentMethods": methods}}
+        receipt = {"status": "SUCCESS", "response": {
+            "token": second_token, "merchantId": "MID-TEST", "customerReference": reference,
+        }}
+        with patch.object(provider, "_call", return_value=listing) as call:
+            cards = self.client.get(path, **headers).json()["cards"]
+            self.assertEqual([card["cardholder_name"] for card in cards], ["Example One", "Example Two"])
+            self.assertNotEqual(cards[0]["id"], cards[1]["id"])
+            self.assertNotIn(second_token, str(cards))
+            foreign_id = provider._card_id("HAVE:someone-else", foreign_token)
+            self.assertEqual(self.client.delete(path + foreign_id + "/", **headers).status_code, 404)
+            self.assertEqual(call.call_count, 2)
+        target = path + cards[1]["id"] + "/"
+        with patch.object(provider, "_call", side_effect=[listing, receipt]) as call:
+            self.assertEqual(self.client.delete(target, **headers).status_code, 204)
+        url = call.call_args.args[1]
+        self.assertIn("/v3/cards/tokens/" + second_token + "?", url)
+        self.assertIn("customerReference=" + reference.replace(":", "%3A"), url)
+        self.assertEqual(call.call_args.kwargs["method"], "DELETE")
+        with patch.object(provider, "_call", side_effect=[listing, provider.ProviderUnavailable()]):
+            self.assertEqual(self.client.delete(target, **headers).status_code, 503)
+        self.assertEqual(self.client.delete(target).status_code, 401)
+
     def test_guest_email_required_and_forged_browser_success_not_paid(self):
         version = self.add()
         self.assertEqual(self.checkout(version, email="").status_code, 400)
@@ -117,8 +159,9 @@ class PurchaseApiTests(SessionFixtures, TestCase):
         self.assertEqual(self.terminal_call("get", f"orders/{order_id}/result/", token=False).status_code, 401)
 
     def test_terminal_order_actions_are_post_only(self):
-        for path in ["orders/checkout/", f"orders/{uuid4()}/cancel/", f"orders/{uuid4()}/collect/", f"orders/{uuid4()}/reorder/"]:
+        for path in ["orders/checkout/", f"orders/{uuid4()}/cancel/", f"orders/{uuid4()}/reorder/"]:
             self.assertEqual(self.terminal_call("get", path).status_code, 405)
+        self.assertEqual(self.terminal_call("get", f"orders/{uuid4()}/collect/").status_code, 401)
 
     def test_qr_cooldown_shared_across_guest_restarts(self):
         first = self.client.post("/api/v1/auth/customers/terminal/qr-login/", HTTP_AUTHORIZATION="Bearer "+self.token, **self.headers)
@@ -139,8 +182,24 @@ class PurchaseApiTests(SessionFixtures, TestCase):
             response = self.client.post("/api/v1/hub/orders/checkout/", body, format="json", **headers)
         self.assertEqual(response.status_code, 200, response.data)
         order = Order.objects.get(pk=response.data["order"]["id"])
-        mark_paid(order.pk)
-        self.assertEqual(self.client.get(f"/api/v1/hub/orders/{order.pk}/", **headers).status_code, 200)
+        with self.captureOnCommitCallbacks(execute=True):
+            mark_paid(order.pk)
+            # The Redis snapshot still exists until the commit callback runs.
+            with patch.object(provider, "create_session") as create:
+                retry = self.client.post("/api/v1/hub/orders/checkout/",
+                    body | {"idempotency_key": str(uuid4())}, format="json", **headers)
+            self.assertEqual(retry.status_code, 200, retry.data)
+            self.assertEqual(retry.data["order"]["id"], str(order.pk))
+            self.assertIsNone(retry.data["checkout_url"])
+            create.assert_not_called()
+        self.assertEqual(get_cart(user_id=self.user.pk, terminal=self.terminal)["items"], [])
+        order.refresh_from_db()
+        self.assertIsNotNone(order.cart_cleanup_completed_at)
+        detail = self.client.get(f"/api/v1/hub/orders/{order.pk}/", **headers)
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.data["terminal"]["serial_number"], self.terminal.pk)
+        self.assertEqual(detail.data["terminal"]["latitude"], format(order.terminal.latitude, ".6f"))
+        self.assertEqual(detail.data["terminal"]["longitude"], format(order.terminal.longitude, ".6f"))
         self.assertEqual(self.client.get("/api/v1/hub/orders/", **headers).data[0]["id"], str(order.pk))
         self.token = self.terminal_login(self.token).data["session_token"]
         collected = self.terminal_call("post", f"orders/{order.pk}/collect/")
@@ -196,3 +255,139 @@ class PurchaseApiTests(SessionFixtures, TestCase):
         self.assertEqual(self.terminal_call("post", f"orders/{order_id}/result/activity/", token=False).status_code, 204)
         payment.refresh_from_db()
         self.assertGreater(payment.return_started_at, clock)
+
+
+    def test_definitive_guest_session_rejection_returns_cancelled_order_immediately(self):
+        version = self.add()
+        body = dict(cart_version=version, email="guest@example.test", language="en",
+                    print_requested=True, idempotency_key=str(uuid4()))
+        with patch.object(provider, "create_session", side_effect=provider.ProviderUnavailable(definitive=True)) as create:
+            first = self.terminal_call("post", "orders/checkout/", body)
+            second = self.terminal_call("post", "orders/checkout/", body)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data["order"]["status"], "CANCELLED")
+        self.assertEqual(first.data["order"]["cancellation_reason"], "PAYMENT_FAILED")
+        self.assertEqual(first.data["order"]["total_paid"], "0.00")
+        self.assertIsNone(first.data["checkout_url"])
+        self.assertEqual(first.data["order"]["id"], second.data["order"]["id"])
+        create.assert_called_once()
+        cart = self.terminal_call("get", "cart/").data
+        self.assertEqual(cart["total_quantity"], 3)
+
+    def payment_session(self, order_id, action, **data):
+        return self.terminal_call("post", "sessions/payment/", dict(order_id=order_id, action=action, **data))
+
+    def new_payment_session(self):
+        version = self.add()
+        with patch.object(provider, "create_session", return_value=("clock-test", "https://payments.kashier.io/session/clock-test?mode=test")):
+            response = self.checkout(version)
+        self.assertEqual(response.status_code, 200, response.data)
+        order_id = response.data["order"]["id"]
+        result = self.payment_session(order_id, "open")
+        self.assertEqual(result.status_code, 200, result.data)
+        return order_id
+
+    def test_guest_payment_repeated_extensions_and_duplicate_taps(self):
+        import time
+        order_id = self.new_payment_session()
+        for _ in range(2):
+            deadline = time.time() + 55
+            self.change_state(payment_deadline=deadline)
+            warning = self.payment_session(order_id, "warning")
+            self.assertEqual(warning.status_code, 200, warning.data)
+            self.assertIn("payment_answer_by", self.state())
+            response = self.payment_session(order_id, "extend")
+            self.assertEqual(response.status_code, 200, response.data)
+            extended = self.state()["payment_deadline"]
+            self.assertAlmostEqual(extended, deadline + 180, delta=1)
+            self.assertNotIn("payment_answer_by", self.state())
+            self.payment_session(order_id, "extend")
+            self.assertEqual(self.state()["payment_deadline"], extended)
+
+    def test_silent_payment_warning_expires_before_charge_can_dispense(self):
+        import time
+        order_id = self.new_payment_session()
+        self.change_state(payment_deadline=time.time() + 55, payment_answer_by=time.time() - 1)
+        self.assertEqual(self.payment_session(order_id, "extend").status_code, 401)
+
+    def test_warning_defers_dispense_and_expired_guest_requests_refund(self):
+        import time
+        from apps.payments.services.payment_services import fulfil_paid_terminal, request_refund
+        order_id = self.new_payment_session()
+        order = Order.objects.get(pk=order_id)
+        PaymentTransaction.objects.filter(order=order, operation="CAPTURE").update(status="SUCCEEDED", provider_reference="verified-test")
+        mark_paid(order.pk, order.customer_payable_amount)
+        self.change_state(payment_deadline=time.time() + 55, payment_answer_by=time.time() + 20)
+        fulfil_paid_terminal(order.pk)
+        order.refresh_from_db()
+        self.assertEqual(order.status, "PENDING")
+        self.change_state(payment_answer_by=time.time() - 1)
+        fulfil_paid_terminal(order.pk)
+        order.refresh_from_db()
+        self.assertEqual(order.status, "CANCELLED")
+        self.assertEqual(request_refund(order).amount, order.total_paid)
+
+    def test_customer_payment_extension_requires_own_pin_and_keeps_session(self):
+        import time
+        self.token = self.terminal_login(self.token).data["session_token"]
+        with patch.object(provider, "saved_cards", return_value=[{"id": "test-card"}]):
+            order_id = self.new_payment_session()
+        before = self.state()
+        self.change_state(payment_deadline=time.time() + 55)
+        self.payment_session(order_id, "warning")
+        self.payment_session(order_id, "answer")
+        self.assertEqual(self.payment_session(order_id, "extend", pin="0000").status_code, 400)
+        response = self.payment_session(order_id, "extend", pin="4826")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertGreater(response.data["idle_expires_in"], 300)
+        self.assertEqual(self.state()["session_id"], before["session_id"])
+        self.assertEqual(self.state()["token_hash"], before["token_hash"])
+
+    def test_payment_pin_throttle_is_device_local(self):
+        first = self.terminal
+        self.token = self.terminal_login(self.token).data["session_token"]
+        with patch.object(provider, "saved_cards", return_value=[{"id": "test-card"}]):
+            order_id = self.new_payment_session()
+        self.change_state(payment_deadline=time.time() + 55)
+        for _ in range(60):
+            enforce_customer_login_limit("source", f"payment-extension:{first.pk}")
+        throttled = self.payment_session(order_id, "extend", pin="4826")
+        self.assertEqual(throttled.status_code, 429, throttled.data)
+        self.assertGreater(int(throttled["Retry-After"]), 0)
+
+        self.terminal = Terminal.objects.create(
+            serial_number="TEST-002", display_name="Second", address_en="Test", address_ar="اختبار",
+            latitude=30, longitude=31, device_credential_hash=token_hash(self.device_secret),
+        )
+        self.headers["HTTP_X_TERMINAL_SERIAL"] = self.terminal.pk
+        slot = TerminalSlot.objects.create(terminal=self.terminal, product=self.product, slot_code="P", capacity=20)
+        set_stock(slot_id=slot.pk, batch=self.stock.batch, quantity=12)
+        self.token = self.terminal_login(self.start_guest()).data["session_token"]
+        with patch.object(provider, "saved_cards", return_value=[{"id": "test-card"}]):
+            second_order = self.new_payment_session()
+        self.change_state(payment_deadline=time.time() + 55)
+        extended = self.payment_session(second_order, "extend", pin="4826")
+        self.assertEqual(extended.status_code, 200, extended.data)
+        self.assertGreater(extended.data["idle_expires_in"], 300)
+
+    def test_existing_account_pin_lockout_returns_retry_after_at_payment(self):
+        self.token = self.terminal_login(self.token).data["session_token"]
+        with patch.object(provider, "saved_cards", return_value=[{"id": "test-card"}]):
+            order_id = self.new_payment_session()
+        deadline = time.time() + 55
+        self.change_state(payment_deadline=deadline)
+        for _ in range(5):
+            record_failed_login("CUSTOMER", self.user.phone_number)
+        throttled = self.payment_session(order_id, "extend", pin="4826")
+        self.assertEqual(throttled.status_code, 429, throttled.data)
+        self.assertGreater(int(throttled["Retry-After"]), 0)
+        self.assertEqual(self.state()["payment_deadline"], deadline)
+
+    def test_payment_extension_cannot_outlast_provider_expiry(self):
+        import time
+        order_id = self.new_payment_session()
+        limit = self.state()["payment_limit"]
+        self.change_state(payment_deadline=time.time() + 55, payment_limit=time.time() + 80)
+        self.assertEqual(self.payment_session(order_id, "extend").status_code, 200)
+        self.assertEqual(self.state()["payment_deadline"], self.state()["payment_limit"])
+        self.assertLess(self.state()["payment_deadline"], limit)

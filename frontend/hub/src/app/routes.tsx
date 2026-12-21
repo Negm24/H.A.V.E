@@ -1,4 +1,5 @@
-import { Navigate, Outlet, createBrowserRouter, useLocation } from 'react-router-dom'
+import { ErrorPage, PageLoadFailure, errorKind } from '@have/shared/brand'
+import { Navigate, Outlet, createBrowserRouter, useLocation, useNavigate, useOutletContext, useRouteError } from 'react-router-dom'
 import { useSession } from './providers'
 import { HubLayout, AuthLayout } from '../layouts/HubLayout'
 import { LoginPage } from '../features/auth/pages/LoginPage'
@@ -20,13 +21,29 @@ import { SavedCardsPage } from '../features/payments/pages/SavedCardsPage'
 import { PrescriptionsPage, PrescriptionDetailPage } from '../features/prescriptions/pages/PrescriptionsPage'
 
 function PublicOnly() { const { status } = useSession(); return status === 'authenticated' ? <Navigate to="/dashboard" replace /> : <Outlet /> }
-function CustomerOnly() { const { status } = useSession(), location = useLocation(); return status === 'authenticated' ? <Outlet /> : <Navigate to="/login" state={{ from: location.pathname + location.search }} replace /> }
+function CustomerOnly() {
+  const { status } = useSession(), location = useLocation(), mode = useOutletContext()
+  return status === 'authenticated' ? <Outlet context={mode} /> : <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
+}
 function CollectionTerminalOnly() { const { terminal } = useHubCatalogue(); return terminal ? <Outlet /> : <Navigate to="/browse" replace /> }
-export const router = createBrowserRouter([{ element: <HubLayout />, children: [
+function RouteError() {
+  const kind = errorKind(useRouteError())
+  return <PageLoadFailure app="hub" kind={kind} />
+}
+
+function NotFound() {
+  const navigate = useNavigate()
+  return <ErrorPage app="hub" kind="missing" recover={() => navigate('/', { replace: true })} />
+}
+
+export const router = createBrowserRouter([{ element: <HubLayout />, errorElement: <RouteError />, children: [
   { index: true, element: <Navigate to="/dashboard" replace /> },
-  { element: <PublicOnly />, children: [{ element: <AuthLayout />, children: [
-    { path: 'login', element: <LoginPage /> }, { path: 'signup', element: <SignupPage /> }, { path: 'forgot-pin', element: <RecoveryPage /> },
-  ] }] },
+  { element: <PublicOnly />, children: [
+    { path: 'login', element: <LoginPage /> },
+    { element: <AuthLayout />, children: [
+      { path: 'signup', element: <SignupPage /> }, { path: 'forgot-pin', element: <RecoveryPage /> },
+    ] },
+  ] },
   { element: <CustomerOnly />, children: [
     { path: 'prescriptions', element: <PrescriptionsPage /> },
     { path: 'prescriptions/:prescriptionId', element: <PrescriptionDetailPage /> },
@@ -39,5 +56,4 @@ export const router = createBrowserRouter([{ element: <HubLayout />, children: [
     ] },
     { path: 'orders', element: <OrderHistoryPage /> }, { path: 'orders/:orderId', element: <OrderDetailPage /> }, { path: 'payment-methods', element: <SavedCardsPage /> },
   ] },
-  { path: '*', element: <Navigate to="/" replace /> },
-] }])
+] }, { path: '*', element: <NotFound /> }])

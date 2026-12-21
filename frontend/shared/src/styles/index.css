@@ -178,3 +178,5 @@ html[data-app="kiosk"] {
 .have-field input:focus { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .have-field input[aria-invalid=true] { border-color: var(--color-emergency); }
 .have-field small { color: var(--color-emergency); line-height: 1.5; }
+
+.have-language-flag { display:inline-block; flex-shrink:0; vertical-align:middle; border-radius:2px; box-shadow:0 0 0 1px rgb(128 128 128 / 18%); }

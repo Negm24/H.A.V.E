@@ -10,6 +10,7 @@ from apps.catalogue.models import Category, Product, ProductBatch
 from apps.orders.models import Order, OrderProduct, StockReservation
 from apps.operations.models import ExternalStock, FixtureArchive, OwnerAction, StockMovement
 from apps.terminals.models import Terminal, TerminalSlot, TerminalStock
+from apps.terminals.models.terminal_slot import CABINET_COLUMNS, CABINET_SLOT_COUNT
 
 FIXTURES = ['ADMIN-ACCEPTANCE-ONLY', 'ADMIN-REDESIGN-ONLY']
 
@@ -24,7 +25,7 @@ def totals():
 
 
 class Command(BaseCommand):
-    help = 'Preview or apply fixed 24-slot inventory reconciliation.'
+    help = f'Preview or apply fixed {CABINET_SLOT_COUNT}-slot inventory reconciliation.'
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true')
@@ -39,18 +40,19 @@ class Command(BaseCommand):
         for terminal in terminals:
             slots = list(terminal.slots.select_for_update().order_by('slot_code','pk'))
             confirmed = [slot for slot in slots if slot.cabinet_row and slot.cabinet_column and slot.is_operational]
-            if terminal.pk == 'HAVE-TEST-002':
-                chosen = [next((slot for slot in slots if slot.slot_code == f'EG-{index:03}'),None) for index in range(1,25)]
-            elif len(confirmed) == 24:
+            if len(confirmed) == CABINET_SLOT_COUNT:
                 chosen = sorted(confirmed,key=lambda slot:(slot.cabinet_row,slot.cabinet_column))
+            elif terminal.pk == 'HAVE-TEST-002':
+                chosen = [next((slot for slot in slots if slot.slot_code == f'EG-{index:03}'),None)
+                          for index in range(1, CABINET_SLOT_COUNT + 1)]
             else:
-                chosen = slots[:24]
-            if len(chosen) != 24 or any(slot is None for slot in chosen):
-                raise CommandError(f'{terminal.pk} needs 24 identifiable slots before reconciliation.')
+                chosen = slots[:CABINET_SLOT_COUNT]
+            if len(chosen) != CABINET_SLOT_COUNT or any(slot is None for slot in chosen):
+                raise CommandError(f'{terminal.pk} needs {CABINET_SLOT_COUNT} identifiable slots before reconciliation.')
             mappings[terminal.pk] = chosen
             extra = [slot for slot in slots if slot not in chosen]
             ids = [slot.pk for slot in extra]
-            if StockReservation.objects.filter(status='ACTIVE',order_product__terminal_stock__terminal_slot_id__in=ids).exists() or OrderProduct.objects.filter(terminal_stock__terminal_slot_id__in=ids).filter(Q(dispense_status='UNKNOWN')|Q(order__status='DISPENSING')).exists():
+            if StockReservation.objects.filter(status='ACTIVE',stock__terminal_slot_id__in=ids).exists() or OrderProduct.objects.filter(terminal_stock__terminal_slot_id__in=ids).filter(Q(dispense_status='UNKNOWN')|Q(order__status='DISPENSING')).exists():
                 raise CommandError(f'{terminal.pk} surplus slots contain active or uncertain work.')
             surplus.extend(extra)
         self.stdout.write(json.dumps({'machines':{key:[slot.slot_code for slot in value] for key,value in mappings.items()},'surplus_slots':len(surplus),'packs_to_external':TerminalStock.objects.filter(terminal_slot__in=surplus).aggregate(total=Sum('quantity_on_hand'))['total'] or 0,'fixture_products':fixture_products.count(),'fixture_movements':StockMovement.objects.filter(batch__product__in=fixture_products).count()}))
@@ -63,7 +65,7 @@ class Command(BaseCommand):
             raise CommandError('An active Owner is required to attribute reconciliation.')
         batch_ids = list(TerminalStock.objects.filter(terminal_slot__in=surplus).values_list('batch_id',flat=True).distinct())
         list(ProductBatch.objects.select_for_update().filter(pk__in=batch_ids).order_by('pk'))
-        action = OwnerAction.objects.create(actor=actor,action='cabinet-reconcile',target_type='inventory',target_id='fixed24',fingerprint=uuid4().hex,reason='Reconcile seeded slots with physical 24-position cabinets',status='SUCCEEDED')
+        action = OwnerAction.objects.create(actor=actor,action='cabinet-reconcile',target_type='inventory',target_id=f'fixed{CABINET_SLOT_COUNT}',fingerprint=uuid4().hex,reason=f'Reconcile seeded slots with physical {CABINET_SLOT_COUNT}-position cabinets',status='SUCCEEDED')
         for slot in surplus:
             for stock in slot.stock.select_for_update():
                 if stock.quantity_on_hand:
@@ -83,7 +85,7 @@ class Command(BaseCommand):
         for terminal in terminals:
             for index, slot in enumerate(mappings[terminal.pk]):
                 slot.is_operational = True
-                slot.cabinet_row, slot.cabinet_column = index//6+1,index%6+1
+                slot.cabinet_row, slot.cabinet_column = index // CABINET_COLUMNS + 1, index % CABINET_COLUMNS + 1
                 slot.save()
             terminal.layout_confirmed = True
             terminal.layout_revision += 1
@@ -112,4 +114,4 @@ class Command(BaseCommand):
         if categories.exists():
             FixtureArchive.objects.create(key='admin-inventory-fixture-categories-v1', payload={'categories': list(categories.values())})
             categories.delete()
-        self.stdout.write('Applied: 24 operational positions per machine; per-batch totals conserved; fixture archive preserved.')
+        self.stdout.write(f'Applied: {CABINET_SLOT_COUNT} operational positions per machine; per-batch totals conserved; fixture archive preserved.')

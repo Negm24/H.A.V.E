@@ -1,3 +1,4 @@
+import { AppBrand } from '@have/shared/brand'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@have/shared/ui/controls'
@@ -13,7 +14,7 @@ export function AdminLayout() {
   return <div className="admin-shell">
     <a className="admin-skip" href="#admin-main">Skip to content</a>
     {open && <button className="admin-nav-scrim" aria-label="Close navigation" onClick={() => setOpen(false)} />}
-    <aside id="admin-navigation" ref={sidebar} inert={mobile && !open} aria-hidden={mobile && !open || undefined} className={`admin-sidebar ${open ? 'admin-sidebar--open' : ''}`} onKeyDown={event => { if (!mobile || !open) return; if (event.key === 'Escape') setOpen(false); if (event.key !== 'Tab') return; const items = sidebar.current?.querySelectorAll<HTMLElement>('a,button:not(:disabled)'); if (!items?.length) return; const first = items[0]!, last = items[items.length - 1]!; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() } }}><NavLink className="admin-brand" to="/overview" onClick={() => setOpen(false)}><span>H<span className="admin-brand-plus">+</span></span><strong>H.A.V.E <small>ADMIN WORKSPACE</small></strong></NavLink>
+    <aside id="admin-navigation" ref={sidebar} inert={mobile && !open} aria-hidden={mobile && !open || undefined} className={`admin-sidebar ${open ? 'admin-sidebar--open' : ''}`} onKeyDown={event => { if (!mobile || !open) return; if (event.key === 'Escape') setOpen(false); if (event.key !== 'Tab') return; const items = sidebar.current?.querySelectorAll<HTMLElement>('a,button:not(:disabled)'); if (!items?.length) return; const first = items[0]!, last = items[items.length - 1]!; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() } }}><NavLink className="admin-brand" aria-label="H.A.V.E Admin" to="/overview" onClick={() => setOpen(false)}><AppBrand name="Admin" /></NavLink>
       <p className="admin-nav-label">YOUR WORKSPACE</p><nav aria-label="Main navigation">{navigation.map(([path, label]) => <NavLink key={path} to={`/${path}`} onClick={() => setOpen(false)}><Icon name={path} /><span>{label}</span></NavLink>)}</nav>
       <div className="admin-sidebar-footer"><span className="admin-status-dot" /> Private Owner workspace<small>AutoPharm · Egypt</small></div>
     </aside>

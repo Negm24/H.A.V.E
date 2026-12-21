@@ -1,3 +1,4 @@
+import { BrandLoading } from '@have/shared/brand'
 import { useTranslation } from '@have/shared/i18n'
 import { Alert, Button } from '@have/shared/ui/controls'
 import { CartButton, CartContents, CatalogueModal } from '@have/shared/ui/catalogue'
@@ -16,7 +17,7 @@ export function HubCartModal() {
   const { cartOpen, closeCart, cart, busy, cartError, mutationError, setQuantity, clearCart, refresh } = useHubCatalogue()
   if (!cartOpen) return null
   return <CatalogueModal title={t('cart')} close={closeCart} wide className="hub-cart-modal">
-    {cartError ? <Alert>{hub('cartUnavailable')} <Button onClick={() => void refresh()}>{t('retry')}</Button></Alert> : !cart ? <p role="status">{t('loading')}</p> : <>
+    {cartError ? <Alert>{hub('cartUnavailable')} <Button onClick={() => void refresh()}>{t('retry')}</Button></Alert> : !cart ? <BrandLoading>{t('loading')}</BrandLoading> : <>
       {mutationError && <Alert>{mutationError === 'conflict' ? hub('conflict') : mutationError === 'limited' ? hub('limited') : t(mutationError)}</Alert>}
       <p className="hub-cart-notice">{hub('savedCart')}</p>
       <CartContents cart={cart} busy={busy} onQuantity={(id, quantity) => void setQuantity(id, quantity)} onRemove={id => void setQuantity(id, 0)} onContinue={() => { closeCart(); navigate('/checkout') }} continueLabel={purchase('checkout')} notice={purchase('cartNotice')} />

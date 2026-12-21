@@ -1,3 +1,10 @@
+#root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .terminal-frame,
 .terminal-attract {
   width: 1024px;
@@ -8,10 +15,12 @@
   color: var(--color-text-primary);
   font-size: 18px;
 }
+
 .terminal-frame {
   display: flex;
   flex-direction: column;
   position: relative;
+  /* align-items: center; */
 }
 .terminal-header,
 .terminal-footer {
@@ -33,6 +42,9 @@
   margin-inline-start: auto;
   font-size: 16px;
   color: #d2cefd;
+}
+.terminal-header-brand-only {
+  justify-content: left;
 }
 .brand-mark {
   width: 34px;
@@ -402,4 +414,10 @@
 }
 .profile-grid > div:last-child {
   grid-column: 1 / -1;
+}
+
+.language-choice-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
 }

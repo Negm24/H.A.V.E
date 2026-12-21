@@ -25,13 +25,42 @@ else
     local raw = redis.call('GET', KEYS[1])
     if not raw then return false end
     state = cjson.decode(raw)
-    if now - state.started_at >= maximum or now - state.last_activity_at >= idle then
+    if (state.payment_deadline and now >= math.min(state.payment_deadline, state.payment_limit)) or (not state.payment_deadline and (now - state.started_at >= maximum or now - state.last_activity_at >= idle)) then
         redis.call('DEL', KEYS[1])
         return false
     end
+    if state.payment_answer_by and now >= state.payment_answer_by then redis.call('DEL',KEYS[1]); return false end
     if state.token_hash ~= ARGV[5] or state.credential_hash ~= ARGV[6] then return false end
     if mode == 'end' then redis.call('DEL', KEYS[1]); return raw end
     if mode == 'read' then return raw end
+    if mode == 'payment' then
+        local update = cjson.decode(ARGV[7])
+        if state.payment_order and state.payment_order ~= update.payment_order then return false end
+        if not state.payment_order then
+            state.payment_order = update.payment_order
+            state.payment_limit = update.payment_limit
+            state.payment_deadline = math.min(now + 300, update.payment_limit)
+        end
+    end
+    if mode == 'payment_extend' then
+        local update = cjson.decode(ARGV[7])
+        if state.payment_order ~= update.payment_order or now >= state.payment_limit then return false end
+        if state.payment_deadline - now <= 60 then
+            state.payment_deadline = math.min(state.payment_limit, state.payment_deadline + update.seconds)
+        end
+    end
+    if mode == 'payment_warning' then
+        if state.payment_deadline - now <= 60 and state.payment_limit > state.payment_deadline then
+            state.payment_answer_by = state.payment_answer_by or (now + 20)
+        end
+    end
+    if mode == 'payment_answer' then state.payment_answer_by = nil end
+    if mode == 'payment_exit' then
+        state.payment_deadline = nil
+        state.payment_limit = nil
+        state.payment_order = nil
+        state.payment_answer_by = nil
+    end
     if mode == 'login' then
         if #KEYS > 1 and state.user_id ~= cjson.null then return false end
         local update = cjson.decode(ARGV[7])
@@ -47,6 +76,7 @@ else
     state.last_activity_at = now
 end
 local ttl = math.max(1, math.ceil(math.min(idle, maximum - (now - state.started_at))))
+if state.payment_deadline then ttl = math.max(1, math.ceil(math.min(state.payment_deadline, state.payment_limit, state.payment_answer_by or state.payment_limit) - now)) end
 local encoded = cjson.encode(state)
 if #KEYS > 1 then
     local qr = cjson.decode(ARGV[8])

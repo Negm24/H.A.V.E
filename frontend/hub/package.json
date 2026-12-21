@@ -12,11 +12,15 @@
     "@have/shared": "workspace:*",
     "@hookform/resolvers": "5.9.1",
     "@zxing/browser": "^0.2.1",
+    "leaflet": "1.9.4",
     "qrcode.react": "4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "7.89.0",
     "react-router-dom": "7.18.4",
     "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/leaflet": "1.9.21"
   }
 }

@@ -48,6 +48,8 @@ class Order(models.Model):
     expires_at = models.DateTimeField()
     paid_at = models.DateTimeField(null=True, blank=True)
     collection_deadline = models.DateTimeField(null=True, blank=True)
+    collection_reserved_until = models.DateTimeField(null=True, blank=True, db_index=True)
+    collection_reservation_seconds = models.PositiveIntegerField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     expiry_email_sent_at = models.DateTimeField(null=True, blank=True)
@@ -78,7 +80,9 @@ class Order(models.Model):
             models.CheckConstraint(condition=models.Q(customer_payable_amount=models.F("subtotal")), name="orders_payable_matches_subtotal"),
             models.CheckConstraint(condition=models.Q(channel="TERMINAL") | models.Q(customer__isnull=False), name="orders_hub_requires_customer"),
             models.CheckConstraint(condition=models.Q(language__in=["en", "ar"]), name="orders_language_valid"),
-            models.CheckConstraint(condition=~models.Q(email_receipt_to=""), name="orders_receipt_email_required"),
+            models.CheckConstraint(condition=~models.Q(email_receipt_to="") | models.Q(
+                customer__isnull=True, channel="TERMINAL", print_requested=True),
+                name="orders_receipt_email_or_guest_print"),
         ]
 
     def __str__(self):

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PurchaseOrder } from '@have/shared/api/purchase'
-import { canResumeCheckout, checkoutSecondsRemaining, isUnfinishedCheckout, requiresCollection } from '../services/order-presentation'
+import { canResumeCheckout, checkoutSecondsRemaining, isUnfinishedCheckout, orderStatusKey, requiresCollection } from '../services/order-presentation'
 
 const now = Date.parse('2026-10-18T10:00:00Z')
 const order = (values: object = {}) => ({ status: 'PENDING', channel: 'TERMINAL', paid_at: null, expires_at: '2026-10-18T10:15:00Z', payment_state: 'AWAITING_PAYMENT', can_resume: true, collection_required: false, ...values }) as PurchaseOrder
@@ -23,5 +23,12 @@ describe('Terminal purchase presentation', () => {
     expect(canResumeCheckout(order({ can_resume: false }), now)).toBe(false)
     expect(canResumeCheckout(order({ expires_at: null }), now)).toBe(false)
     expect(canResumeCheckout(order({ paid_at: '2026-10-18T09:59:00Z' }), now)).toBe(false)
+  })
+  it('separates a paid pickup, its collection deadline, and an unpaid checkout', () => {
+    const paid = order({ paid_at: '2026-10-18T09:59:00Z', payment_state: 'PAID', collection_required: true, collection_deadline: '2026-10-18T10:15:00Z' })
+    expect(orderStatusKey(order(), now)).toBe('awaitingPayment')
+    expect(orderStatusKey(paid, now)).toBe('awaitingCollection')
+    expect(orderStatusKey(paid, now + 900_000)).toBe('expired')
+    expect(orderStatusKey({ ...paid, status: 'DISPENSING' }, now)).toBe('statuses.DISPENSING')
   })
 })

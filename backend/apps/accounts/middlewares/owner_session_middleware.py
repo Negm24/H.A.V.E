@@ -14,22 +14,23 @@ def start_owner_session_clock(request):
     ))
 
 
+def owner_session_deadline(session):
+    started = session.get("owner_started_at")
+    activity = session.get("owner_last_activity_at")
+    if started is None or activity is None:
+        return None
+    return min(started + settings.OWNER_SESSION_MAX_SECONDS,
+               activity + settings.OWNER_SESSION_IDLE_SECONDS)
+
+
 class OwnerSessionTimeoutMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         if request.user.is_authenticated and request.user.account_type == "OWNER":
-            now = time.time()
-            started = request.session.get("owner_started_at")
-            activity = request.session.get("owner_last_activity_at")
-
-            if (
-                started is None
-                or activity is None
-                or now - started >= settings.OWNER_SESSION_MAX_SECONDS
-                or now - activity >= settings.OWNER_SESSION_IDLE_SECONDS
-            ):
+            deadline = owner_session_deadline(request.session)
+            if deadline is None or time.time() >= deadline:
                 logout(request)
             # Only POST /owner/session/activity/ renews idle activity, after
             # session authentication and CSRF validation in the view. Reads,

@@ -1,9 +1,9 @@
 import hashlib
 import json
-import secrets
 import time
 from datetime import timedelta
 from types import SimpleNamespace
+from uuid import UUID
 
 from django.conf import settings
 from django.db import connection
@@ -17,6 +17,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.api.views.shared_views import CustomerSessionView
+from apps.accounts.middlewares.owner_session_middleware import owner_session_deadline
 from apps.accounts.security.errors import AuthError
 from apps.accounts.security.permissions import IsOwner
 from apps.accounts.security.state import auth_key, get_redis_client
@@ -24,8 +25,9 @@ from apps.orders.models import Receipt, Order
 from apps.payments.models import PaymentTransaction
 from .. import services, worker_state
 from ..metrics import APPS, BACKEND_METRICS, METRICS, OUTCOMES, RESOURCE_METRICS, ROUTES, record_metric, raise_incident, prune_if_due
-from ..models import Incident, MetricBucket, ServiceActionJob
+from ..models import Incident, MetricBucket, Observation, ServiceActionJob
 from .. import reporting
+from ..host_signals import agent_authorized, update_viewer
 
 OUTPUT = inline_serializer(name="TechnicalResponse", fields={"observed_at": serializers.DateTimeField(required=False), "items": serializers.ListField(child=serializers.DictField(), required=False)})
 INPUT = inline_serializer(name="TechnicalAction", fields={"action": serializers.ChoiceField(choices=["start", "stop", "restart"]), "action_id": serializers.UUIDField(), "preview_revision": serializers.CharField()})
@@ -94,8 +96,13 @@ class HistoryView(OwnerTechnicalView):
         since, until = reporting.window(request.query_params.get("window_minutes"), at=request.query_params.get("at"))
         service = request.query_params.get("service")
         machine = request.query_params.get("machine")
-        if service and service not in services.SERVICES:
-            raise AuthError("Unknown service.", 400)
+        if service:
+            if not services.INVENTORY_NAME.fullmatch(service):
+                raise AuthError("Unknown service.", 400)
+            if (service not in services.SERVICES
+                    and not any(row["service"] == service for row in services.service_rows())
+                    and not Observation.objects.filter(kind="service", target=service).exists()):
+                raise AuthError("Unknown service.", 400)
         kind = request.query_params.get("kind", "service")
         if kind not in {"service", "machine"}:
             raise AuthError("Unknown history kind.", 400)
@@ -147,7 +154,7 @@ class ResourcesView(OwnerTechnicalView):
         if minutes <= 15:
             try:
                 raw = get_redis_client().zrangebyscore(auth_key("observability:resources"), since.timestamp(), until.timestamp())
-                samples = [json.loads(value) for value in raw][-180:]
+                samples = [json.loads(value) for value in raw][-services.LIVE_RESOURCE_LIMIT:]
             except Exception:
                 if row and since <= row.observed_at <= until: samples = [row.payload]
         else:
@@ -167,6 +174,36 @@ class ResourcesView(OwnerTechnicalView):
                     item["memory_limit_bytes"] = item.pop("memory_total_bytes", None)
                 samples.append(sample)
         return Response({"observed_at": row.observed_at.isoformat() if row else None, "unit": "percent", "freshness": "live" if fresh else "stale" if row else "missing", "samples": samples})
+
+
+class LiveView(OwnerTechnicalView):
+    def get(self, request):
+        row, fresh = services.host_snapshot()
+        return Response({
+            "resources_observed_at": row.observed_at.isoformat() if row else None,
+            "freshness": "live" if fresh else "stale" if row else "missing",
+            "services": services.service_rows(snapshot=(row, fresh)),
+            "host": row.payload.get("host") if row and fresh else None,
+            "containers": row.payload.get("containers", []) if row and fresh else [],
+        })
+
+    @extend_schema(request=inline_serializer(name="LiveMetricsViewer", fields={
+        "viewer_id": serializers.UUIDField(),
+        "action": serializers.ChoiceField(choices=["open", "renew", "close"]),
+    }), responses={204: None})
+    def post(self, request):
+        fields = {"viewer_id", "action"}
+        if not isinstance(request.data, dict) or set(request.data) != fields:
+            raise AuthError("Invalid live view.", 400)
+        try:
+            viewer_id = UUID(str(request.data["viewer_id"]))
+        except ValueError:
+            raise AuthError("Invalid live view.", 400) from None
+        action = request.data["action"]
+        if action not in ("open", "renew", "close"):
+            raise AuthError("Invalid live view action.", 400)
+        update_viewer(request.user.pk, viewer_id, action, session_deadline=owner_session_deadline(request.session))
+        return Response(status=204)
 
 
 class IncidentsView(OwnerTechnicalView):
@@ -201,7 +238,7 @@ class IncidentView(OwnerTechnicalView):
 
 class ServicesView(OwnerTechnicalView):
     def get(self, request):
-        return Response(page_data(request, services.service_rows(), lambda row: row))
+        return Response(page_data(request, services.service_rows(controls=True), lambda row: row))
 
 
 class ServicePreviewView(OwnerTechnicalView):
@@ -261,10 +298,8 @@ class TelemetryIngestView(CustomerSessionView):
 
 class HostAgentAuthentication(BaseAuthentication):
     def authenticate(self, request):
-        expected = getattr(settings, "HOST_AGENT_TOKEN", "")
         header = request.headers.get("Authorization", "")
-        supplied = header.removeprefix("Bearer ")
-        if len(expected) < 32 or not header.startswith("Bearer ") or len(header) > 512 or not secrets.compare_digest(hashlib.sha256(supplied.encode()).digest(), hashlib.sha256(expected.encode()).digest()):
+        if not agent_authorized(header):
             raise AuthenticationFailed("Host agent authentication failed.")
         return SimpleNamespace(is_authenticated=True, pk="local-agent"), None
 
@@ -279,7 +314,11 @@ class HostAgentView(CustomerSessionView):
 
 
 class HostHeartbeatView(HostAgentView):
-    @extend_schema(request=inline_serializer(name="HostHeartbeat", fields={"host": serializers.DictField(), "containers": serializers.ListField(child=serializers.DictField())}), responses=OUTPUT)
+    @extend_schema(request=inline_serializer(name="HostHeartbeat", fields={
+        "host": serializers.DictField(), "containers": serializers.ListField(child=serializers.DictField()),
+        "container_stats_sampled": serializers.BooleanField(required=False, default=True),
+        "inventory_available": serializers.BooleanField(required=False, default=True),
+    }), responses=OUTPUT)
     def post(self, request):
         return Response(services.accept_heartbeat(request.data))
 
@@ -287,13 +326,7 @@ class HostHeartbeatView(HostAgentView):
 class HostClaimView(HostAgentView):
     @extend_schema(request=inline_serializer(name="HostAgentClaimInput", fields={"claim_new": serializers.BooleanField(required=False, default=True)}), responses=OUTPUT)
     def post(self, request):
-        if not isinstance(request.data, dict) or set(request.data) - {"claim_new"} or "claim_new" in request.data and not isinstance(request.data["claim_new"], bool):
-            raise AuthError("Invalid claim fields.", 400)
-        # Include already claimed jobs to recover a claim response lost before
-        # the exclusive agent could journal its intent. Never re-queue them.
-        services.expire_jobs()
-        unresolved = services.unresolved_jobs()
-        return Response({"job": services.claim_job() if request.data.get("claim_new", True) else None, "unresolved": unresolved})
+        return Response(services.agent_claim(request.data))
 
 
 class HostResultView(HostAgentView):

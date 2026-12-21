@@ -1,4 +1,5 @@
 from django.conf import settings
+from datetime import timedelta
 from django.http import Http404
 from django.utils import timezone
 from rest_framework.response import Response
@@ -9,8 +10,10 @@ from apps.orders.api.serializers.order_serializers import CheckoutInputSerialize
 from apps.orders.models import Order
 from apps.orders.services.checkout_services import checkout_order, reorder
 from apps.orders.services.order_services import order_data
+from apps.orders.services.summary_services import terminal_collection_orders
 from apps.orders.services.errors import CheckoutConflict
 from apps.payments.security.return_authorization import cookie_name
+from apps.payments.services.kashier_services import ProviderUnavailable
 from apps.payments.services.payment_services import start_checkout, reconcile, cancel_purchase, resume_checkout
 from apps.terminals.models import Terminal
 
@@ -22,9 +25,17 @@ TERMINAL = "Terminal · Orders"
 def _data(order, terminal=None):
     data = order_data(order)
     data["terminal"]["status"] = order.terminal.status
-    data["can_collect"] = bool(terminal and not order.terminal.maintenance_enabled and not order.terminal.is_disabled
-        and order.terminal_id == terminal.pk and order.collection_required
-        and order.paid_at and order.status == "PENDING" and order.collection_deadline and order.collection_deadline > timezone.now())
+    now = timezone.now()
+    if order.status == "PENDING" and order.paid_at and order.collection_required:
+        latest = order.pickup_passes.order_by("-created_at").values_list("created_at", flat=True).first()
+        if latest and latest + timedelta(seconds=10) > now:
+            data["pickup_regenerate_after"] = latest + timedelta(seconds=10)
+    data["can_collect"] = bool(terminal and (order.collection_reserved_until or order.terminal_id == terminal.pk)
+        and not terminal.is_disabled and not terminal.maintenance_enabled and order.collection_required
+        and order.paid_at and order.status == "PENDING" and order.collection_deadline and order.collection_deadline > now
+        and terminal_collection_orders(Order.objects.filter(pk=order.pk), now).exists())
+    if terminal and order.terminal_id != terminal.pk:
+        data["can_resume"] = False
     data["payment_status"] = order.payments.filter(operation="CAPTURE").values_list("status", flat=True).first()
     data["refund_status"] = order.payments.filter(operation="REFUND").values_list("status", flat=True).first()
     return data
@@ -64,8 +75,14 @@ class OrderViewBase(CustomerSessionView):
 
 
 class CheckoutView(OrderViewBase):
+    input_serializer = CheckoutInputSerializer
+
+    def reserve(self, request, terminal, raw, session_id, data):
+        return checkout_order(user=request.user, terminal=terminal, raw_token=raw, session_id=session_id,
+            data=data, channel="TERMINAL" if self.terminal_flow else "HUB")
+
     def post(self, request):
-        form = CheckoutInputSerializer(data=request.data)
+        form = self.input_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
         terminal, raw, session_id = self.context(request)
@@ -75,8 +92,7 @@ class CheckoutView(OrderViewBase):
                 raise AuthError("Choose an available collection Terminal first.", 400)
             data["print_requested"] = False
         try:
-            order = checkout_order(user=request.user, terminal=terminal, raw_token=raw, session_id=session_id,
-                data=data, channel="TERMINAL" if self.terminal_flow else "HUB")
+            order = self.reserve(request, terminal, raw, session_id, data)
         except CheckoutConflict as exc:
             if exc.code != "CHECKOUT_EXISTS":
                 raise
@@ -91,7 +107,13 @@ class CheckoutView(OrderViewBase):
                 reconcile(payment.pk, force=True)
                 order.refresh_from_db()
             return Response({"order": _data(order, terminal if self.terminal_flow else None), "checkout_url": None})
-        payment, ticket = start_checkout(order, simulator_id=data.get("return_simulator_id", ""))
+        try:
+            payment, ticket = start_checkout(order, simulator_id=data.get("return_simulator_id", ""))
+        except ProviderUnavailable as exc:
+            if not exc.definitive:
+                raise
+            order.refresh_from_db()
+            return Response({"order": _data(order, terminal if self.terminal_flow else None), "checkout_url": None})
         response = Response({"order": _data(order, terminal if self.terminal_flow else None), "checkout_url": payment.checkout_url})
         if ticket:
             response.set_cookie(cookie_name(order.pk), ticket, max_age=1800, httponly=True, secure=not settings.DEBUG,
@@ -130,12 +152,26 @@ class OrdersView(OrderViewBase):
         if not request.user.is_authenticated:
             raise AuthError("Sign in to view Order History.")
         terminal, _, _ = self.context(request)
-        return Response([_data(order, terminal) for order in Order.objects.select_related("terminal").filter(customer_id=request.user.pk)[:100]])
+        rows = Order.objects.filter(customer_id=request.user.pk)
+        if not self.terminal_flow:
+            from apps.observability.frontend_maintenance import App, Mode, MAINTENANCE_MESSAGE, hub_flows, state
+            maintenance = state(App.HUB)
+            if maintenance.mode == Mode.DRAINING:
+                rows = rows.filter(pk__in=hub_flows(maintenance, timezone.now()).values("pk"))
+            if maintenance.mode == Mode.MAINTENANCE or maintenance.mode == Mode.DRAINING and not rows.exists():
+                return Response({"detail": MAINTENANCE_MESSAGE, "code": "frontend_maintenance"}, status=503,
+                                headers={"Retry-After": "15"})
+        return Response([_data(order, terminal) for order in rows.select_related("terminal")[:100]])
 
 
 class OrderDetailView(OrderViewBase):
     def get(self, request, order_id):
         order = self.checkout_owned(request, order_id)
+        if not self.terminal_flow:
+            from apps.observability.frontend_maintenance import App, MAINTENANCE_MESSAGE, hub_order_continues, state
+            if not hub_order_continues(state(App.HUB), order.pk):
+                return Response({"detail": MAINTENANCE_MESSAGE, "code": "frontend_maintenance"}, status=503,
+                                headers={"Retry-After": "15"})
         payment = order.payments.filter(operation="CAPTURE").first()
         if payment and payment.status not in ("SUCCEEDED", "FAILED") and payment.next_attempt_at <= timezone.now():
             reconcile(payment.pk)
@@ -146,6 +182,10 @@ class OrderDetailView(OrderViewBase):
 class OrderCancelView(OrderViewBase):
     def post(self, request, order_id):
         order = self.checkout_owned(request, order_id)
+        if not self.terminal_flow:
+            from apps.observability.frontend_maintenance import App, MAINTENANCE_MESSAGE, hub_order_continues, state
+            if not hub_order_continues(state(App.HUB), order.pk):
+                raise AuthError(MAINTENANCE_MESSAGE, 503, retry_after=15)
         if order.status == "COMPLETED":
             raise AuthError("A completed order cannot be cancelled.", 409)
         order = cancel_purchase(order)

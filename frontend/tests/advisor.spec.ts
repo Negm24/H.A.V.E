@@ -318,6 +318,16 @@ test("pending/rejected applications and authenticator enrollment reach fresh MFA
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("FICTIONAL-SETUP-SECRET")).toBeVisible();
   await expect(page.locator(".advisor-authenticator-qr svg")).toBeVisible();
+  await page.route("**/doctors/login/mfa/", route => route.fulfill({
+    status: 401, json: { detail: "Incorrect authentication code." },
+  }), { times: 1 });
+  const code = page.getByLabel("Verification code", { exact: true });
+  await code.fill("000000");
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("That code was not accepted");
+  await expect(page.getByRole("alert")).toHaveCSS("border-inline-start-width", "3px");
+  await expect(code).toHaveValue("");
+  await expect(code).toBeFocused();
   await page.getByLabel("Verification code", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Verify", exact: true }).click();
   await expect(
@@ -378,8 +388,23 @@ test("issue preserves instructions, uses Cairo expiry and survives a PDF failure
     "PDF temporarily unavailable",
   );
   state.pdfFailure = false;
+  let finishPdf!: () => void;
+  const pdfResponse = new Promise<void>(resolve => { finishPdf = resolve; });
+  await page.route("**/prescriptions/*/pdf/", async route => {
+    await pdfResponse;
+    await route.fulfill({
+      contentType: "application/pdf",
+      body: "%PDF-1.4\nFictional delayed browser download fixture",
+    });
+  }, { times: 1 });
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+  const pdf = page.getByRole("button", { name: "Download PDF", exact: true });
+  const originalButton = await pdf.boundingBox();
+  await pdf.click();
+  await expect(pdf).toHaveAttribute("aria-busy", "true");
+  expect(await pdf.locator(".have-button-pending-mark svg").count()).toBeGreaterThan(0);
+  expect(await pdf.boundingBox()).toEqual(originalButton);
+  finishPdf();
   expect((await download).suggestedFilename()).toBe(
     original.reference + ".pdf",
   );
@@ -390,6 +415,27 @@ test("issue preserves instructions, uses Cairo expiry and survives a PDF failure
   await expect(
     page.getByLabel("Patient phone number", { exact: true }),
   ).toHaveValue("");
+});
+
+test("Advisor history shows a centered loading mark while search stays usable", async ({ context, page }) => {
+  await fixture(context);
+  await page.addInitScript(() => localStorage.setItem("have:advisor:appearance", "dark"));
+  let finishSearch!: () => void;
+  const searchResponse = new Promise<void>(resolve => { finishSearch = resolve; });
+  await page.route("**/prescriptions/search/", async route => {
+    await searchResponse;
+    await route.fulfill({ json: { items: [], page: 1, page_size: 25, total: 0 } });
+  });
+  await open(page);
+  await page.getByRole("button", { name: "My prescriptions", exact: true }).click();
+  const loader = page.locator('.have-brand-loading');
+  await expect(loader).toBeVisible();
+  await expect(loader).toHaveCSS('min-block-size', '144px');
+  await expect(loader.locator('svg:visible')).toHaveAttribute('width', '76');
+  await expect(page.getByLabel('Reference or exact patient phone')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Filters' })).toBeEnabled();
+  finishSearch();
+  await expect(loader).toHaveCount(0);
 });
 
 test("issuing requires no extra authenticator prompt", async ({ context, page }) => {
@@ -492,6 +538,7 @@ test("history date boundaries, corrected replacement and revocation use existing
     .getByRole("button", { name: "Revoke prescription", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText("Revoked");
+  await expect(page.getByRole("dialog").locator(".sd-droop")).toBeVisible();
   expect(state.records[0]!.status).toBe("REVOKED");
 });
 
@@ -516,7 +563,7 @@ test("letterhead changes use returned revisions for logo and provide a PDF previ
     .getByLabel("Optional clinic contact line", { exact: true })
     .fill("Example contact line");
   await page
-    .getByRole("button", { name: "Save letterhead", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(page.getByRole("status")).toHaveText("Letterhead saved");
   await page
@@ -543,7 +590,7 @@ test("letterhead changes use returned revisions for logo and provide a PDF previ
   await expect(page.locator('.advisor-clinic-logo')).toBeVisible();
   if (process.env.E2E_VISUAL === 'true') await page.screenshot({ path:'test-results/advisor-letterhead-logo.png',fullPage:true });
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Preview PDF", exact: true }).click();
+  await page.getByRole("button", { name: "Download preview", exact: true }).click();
   expect((await download).suggestedFilename()).toBe(
     "clinic-letterhead-preview.pdf",
   );
@@ -588,7 +635,7 @@ test('doctor profile edits only permitted clinic fields and verifies a new phone
   await expect(profile.locator('input[name="first_name"]')).toHaveCount(0);
   await profile.getByLabel('Clinic name in English', { exact: true }).fill('Updated fictional clinic');
   await profile.getByLabel('Clinic name in Arabic', { exact: true }).fill('عيادة تجريبية محدثة');
-  await profile.getByRole('button', { name: 'Save letterhead', exact: true }).click();
+  await profile.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(profile.getByRole('status')).toHaveText('Letterhead saved');
   expect(state.profile.clinic_name).toBe('Updated fictional clinic');
   const update = calls.find(call => call.path.endsWith('/doctors/profile/') && call.body.clinic_name);

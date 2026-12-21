@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.accounts.security.state import get_redis_client
 from apps.orders.models import Order
 from apps.payments.models import PaymentTransaction
+from apps.payments.security.return_authorization import live_terminal_session
 from apps.payments.services.payment_services import reconcile
 from . import test_customer_purchases as fixtures
 
@@ -54,8 +55,14 @@ class CustomerBrowserAcceptance(LiveServerTestCase):
         def create_session(order, return_url):
             return "fictional-" + str(order.pk), "https://payments.kashier.io/session/" + str(order.pk) + "?mode=test"
         def verify_order(order, session_id):
+            # Let Terminal enter its hosted checkout before the controlled
+            # provider confirms payment. Hub still returns immediately.
+            if order.channel == "TERMINAL":
+                session = live_terminal_session(order.terminal, order.terminal_session_id, order.customer_id)
+                if not session or session.get("payment_order") != str(order.pk):
+                    return {"state":"UNKNOWN"}
             return {"state":"PAID", "provider_reference":"fictional-" + str(order.pk)}
-        with patch("apps.payments.services.kashier_services.configuration", return_value=("fictional-key", "fictional-secret", "fictional-merchant", "https://example.test")), patch(
+        with patch("apps.payments.services.kashier_services.saved_cards", return_value=[{"last_four":"1118"}]), patch("apps.payments.services.kashier_services.configuration", return_value=("fictional-key", "fictional-secret", "fictional-merchant", "https://example.test")), patch(
                 "apps.payments.services.kashier_services.create_session", side_effect=create_session), patch(
                 "apps.payments.services.kashier_services.verify_order", side_effect=verify_order):
             ready.write_text(json.dumps({"origin":f"http://backend:{self.server_thread.port}",

@@ -17,5 +17,7 @@ dependencies = [
     "pyotp>=2.9.0",
     "pypdf>=6,<7",
     "redis>=8.1.0",
+    "uvicorn>=0.35,<1",
     "weasyprint>=68,<71",
+    "websockets>=15,<17",
 ]

@@ -195,9 +195,12 @@ def page(resource, filters):
 
 
 def overview():
+    from apps.orders.services.reservation_requests import actionable_requests
+    now = timezone.now()
     return {"pending_doctors": Doctor.objects.filter(approval_status="PENDING").count(),
             "review_payments": Order.objects.filter(payment_review_filter()).distinct().count(),
             "pending_receipts": Receipt.objects.filter(email_sent_at__isnull=True).count(),
+            "pending_reservation_requests": sum(1 for _ in actionable_requests(now)),
             "low_stock": TerminalStock.objects.filter(quantity_on_hand__lte=5).count(),
             "unavailable_kiosks": Terminal.objects.filter(Q(is_disabled=True) | Q(maintenance_enabled=True)).count(),
-            "observed_at": timezone.now()}
+            "observed_at": now}

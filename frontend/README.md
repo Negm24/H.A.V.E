@@ -95,13 +95,13 @@ Root `.env`: `CART_DATA_EXPIRY=86400` (default). No new secret or migration is n
 Preserve `frontend/.env` device credentials. Rebuild because shared exports changed:
 
 ```powershell
-docker compose --profile frontend up -d --build backend kiosk hub advisor admin
+docker compose --profile frontend up -d --build backend operations-observer frontend-gateway kiosk hub advisor admin
 ```
 
 Use the stable HTTPS instructions below for public HTTPS testing.
 
 Do not delete volumes or rotate credentials. Shared source changes hot-reload normally;
-manifest/export changes require rebuild. See [Hub guide](CODEX-Increment-3.md) for
+manifest/export changes require rebuild. See [Hub guide](https://github.com/Negm24/AutoPharm/blob/e9d5fc47e36ed05c086c7130db890f2f61558fad/frontend/CODEX-Increment-3.md) for
 cross-app testing, API version fields and the current code map.
 
 ```powershell
@@ -123,7 +123,7 @@ Kiosk Browse medicines now reads real PostgreSQL category/product/inventory data
 Increment 2: working kiosk authentication and mock dashboard; Hub/Advisor/Admin remain
 heading-only shells. One shared package and Docker hot reload.
 See [CODEX.md](CODEX.md) for the design and implementation guides.
-See [Terminal setup and testing](CODEX-Increment-2.md) for device provisioning, PIN,
+See [Terminal setup and testing](https://github.com/Negm24/AutoPharm/blob/e9d5fc47e36ed05c086c7130db890f2f61558fad/frontend/CODEX-Increment-2.md) for device provisioning, PIN,
 QR approval through Swagger/Postman, session timing, and the code map.
 See [Kiosk requirements](kiosk/kiosk-requirements.md) for the current navigation/design
 and the complete project requirements snapshot. Keep it updated with kiosk changes.
@@ -147,16 +147,16 @@ docker compose --profile frontend up -d --build
 | Advisor | http://localhost:5175 | H.A.V.E Advisor |
 | Admin | http://localhost:5176 | H.A.V.E Admin |
 
-The existing backend startup command may apply its existing pending migrations;
-this frontend increment adds no migrations. Use the backend team's normal database setup.
+The backend startup command applies pending migrations, including the frontend
+maintenance states. The gateway needs a backend connection for its initial state.
 
-To start the frontends without restarting the existing backend:
+To start the frontends against an already running, migrated backend:
 
 ```powershell
-docker compose --profile frontend up -d --build kiosk hub advisor admin
+docker compose --profile frontend up -d --no-deps --build operations-observer frontend-gateway kiosk hub advisor admin
 ```
 
-Kiosk login and integration tests require Django running. The other app headings do not.
+The gateway keeps its last applied availability state across restarts.
 Source edits in an app's src/ appear immediately; shared/src edits reach all four.
 All four source trees are mounted in each container so workspace-wide checks
 always inspect your latest edits, not copies from the previous image build.
@@ -259,7 +259,7 @@ isolation checks also passed.
 `pnpm check` checks all packages, runs shared/session/proxy unit tests, and builds all
 four applications. Browser tests cover the kiosk flows plus the other app shells.
 Increment 3 adds Hub signup, PIN recovery, sessions, profile and real QR scanning.
-See [the Hub guide](CODEX-Increment-3.md) for manual testing and optional HTTPS phone access.
+See [the Hub guide](https://github.com/Negm24/AutoPharm/blob/e9d5fc47e36ed05c086c7130db890f2f61558fad/frontend/CODEX-Increment-3.md) for manual testing and optional HTTPS phone access.
 To include live Django PIN/QR tests using the documented local fixtures:
 
 ```powershell
@@ -281,7 +281,7 @@ database migration was applied and no backend or old-kiosk source file was edite
 
 Open http://localhost:5174. Hub now has login, staged SMS/email signup, SMS PIN reset,
 profile, session restoration/sign-out and camera-based kiosk QR approval. Advisor
-and Admin remain shells. Read [CODEX-Increment-3.md](CODEX-Increment-3.md) for the
+and Admin remain shells. Read [CODEX-Increment-3.md](https://github.com/Negm24/AutoPharm/blob/e9d5fc47e36ed05c086c7130db890f2f61558fad/frontend/CODEX-Increment-3.md) for the
 code map and exact manual testing steps; [Hub requirements](hub/hub-requirements.md)
 contains the full project snapshot and the current Hub-specific decisions.
 
@@ -303,7 +303,7 @@ Manual current Hub/catalogue/cart testing is in CODEX-Increment-3.md.
 
 ## Purchasing and separate carts — 2026-10-17
 
-Hub: Browse medicines → collection Terminal → categories/products → cart/Checkout → hosted Kashier TEST payment → order result/My profile/Order history. Paid Hub orders are collected through the owning customer's profile at the assigned kiosk within 24 hours. Saved payment summaries explain first saving during a Hub purchase.
+Hub: Browse medicines → collection Terminal → categories/products → cart/Checkout → hosted Kashier TEST payment → order result/My profile/Order history. Paid Hub orders are collected through the owning customer's profile at the assigned kiosk within 24 hours. My profile → Payment methods shows the cardholder name and masked details Kashier provides. Customers can save a card during checkout and remove it from Kashier after confirmation.
 
 Terminal: guest email + mandatory print request, or signed-in customer Print/Go green with saved-card eligibility. Hosted return uses a private order-only HttpOnly cookie and device proxy; it does not restore customer authentication. Receipt screen resets after 60 seconds idle. Printing and dispensing are explicitly simulated.
 
@@ -375,7 +375,7 @@ Never put the access password or device keys in VITE_* variables or Git.
    background Funnel mappings. Add --build on a fresh checkout.
 
 ~~~powershell
-docker compose --profile frontend up -d db redis backend order-worker kiosk hub
+docker compose --profile frontend up -d db redis backend order-worker operations-observer frontend-gateway kiosk hub
 & 'C:\Program Files\Tailscale\tailscale.exe' funnel --bg --https=443 http://127.0.0.1:5174
 & 'C:\Program Files\Tailscale\tailscale.exe' funnel --bg --https=8443 http://127.0.0.1:5173
 ~~~
@@ -611,7 +611,7 @@ to screen readers. Kiosk and collection counts are unchanged.
 ## Expanded Admin workspace — 2026-11-07
 
 Admin is now an English-only private Owner application at localhost:5176 and private
-Tailscale HTTPS :9443. See [Increment5](CODEX-Increment-5.md) for the nine sections,
+Tailscale HTTPS :9443. See [Increment5](../docs/admin-implementation-contract.md) for the nine sections,
 session/CSRF/privacy rules, native host agent, monitoring and acceptance criteria.
 The existing Hub/Kiosk theme, bilingual catalogue data and public 443/8443 mappings
 remain. Four builds are still independent. Owner APIs use cookie+CSRF through
@@ -626,8 +626,8 @@ worker restarts. Standard tests leave those disabled. Live artifacts/credentials
 are ignored; trace/screenshot recording is disabled for authenticated real tests.
 Cleanup deactivates only dedicated fictional records; it does not reset shared data.
 
-Fixed Inventory workspace — 2026-11-07: choose a machine and drag/select an
-external medicine into one of its24 slots. A quantity dialog loads eligible batches
+Fixed Inventory workspace: choose a machine and drag/select an
+external medicine into one of its 25 slots (five columns by five rows). A quantity dialog loads eligible batches
 by earliest expiry. Remove packs to external inventory before changing a slot's
 product. Reserved packs remain protected. The cabinet uses actual slot capacities
 and has front and angled views, with shared product/image editing.
@@ -668,7 +668,7 @@ Open http://localhost:5175. Advisor supports Arabic/English and RTL, doctor
 application and sequential phone/email verification, Owner review status, TOTP
 setup/sign-in, recovery and refresh-session logout. The workspace contains New
 prescription, My prescriptions and Clinic letterhead. See
-[the Advisor guide](CODEX-Increment-4.md) and
+[the Advisor guide](https://github.com/Negm24/AutoPharm/blob/e9d5fc47e36ed05c086c7130db890f2f61558fad/frontend/CODEX-Increment-4.md) and
 [the implementation agreement](../docs/advisor-v1-contract.md).
 
 Doctors confirm an exact-phone lookup or manually enter a patient, select

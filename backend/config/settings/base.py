@@ -124,6 +124,9 @@ SPECTACULAR_SETTINGS = {
         "StatusEnum": ["waiting_for_scan", "waiting_for_confirmation", "approved", "rejected", "completed"],
         "DoctorLoginStatusEnum": ["WAITING_FOR_APPROVAL", "REJECTED", "MFA_REQUIRED", "MFA_ENROLLMENT_REQUIRED"],
         "TransactionStatusEnum": ["PENDING", "SUCCEEDED", "FAILED", "UNKNOWN"],
+        "PrescriptionSummaryStatusEnum": ["ACTIVE", "EXPIRED", "REVOKED", "FULFILLED"],
+        "ReservationRequestStatusEnum": "apps.orders.models.collection.ReservationRequest.Status",
+        "ReservationRequestModeEnum": ["EXTEND", "RESERVE_AGAIN"],
     },
 }
 
@@ -141,6 +144,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middlewares.owner_session_middleware.OwnerSessionTimeoutMiddleware",
     "apps.observability.middleware.TelemetryMiddleware",
+    "apps.observability.maintenance_middleware.FrontendMaintenanceMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -249,6 +253,10 @@ PAYMENTS_PUBLIC_BASE_URL = env("PAYMENTS_PUBLIC_BASE_URL", default="").rstrip("/
 KIOSK_PUBLIC_BASE_URL = env("KIOSK_PUBLIC_BASE_URL", default="").rstrip("/")
 CHECKOUT_RESERVATION_SECONDS = 900
 ORDER_COLLECTION_SECONDS = 86400
+FLEXIBLE_COLLECTION_ENABLED = env.bool("FLEXIBLE_COLLECTION_ENABLED", default=False)
+COLLECTION_RESERVATION_SECONDS = env.int("COLLECTION_RESERVATION_SECONDS", default=72 * 60 * 60)
+COLLECTION_WINDOW_SECONDS = env.int("COLLECTION_WINDOW_SECONDS", default=60 * 24 * 60 * 60)
+GUEST_PRINT_ONLY_CHECKOUT = env.bool("GUEST_PRINT_ONLY_CHECKOUT", default=False)
 
 # Temporary customer signup state; no unverified database accounts.
 CUSTOMER_SIGNUP_CODE_SECONDS = 300

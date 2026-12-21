@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Anim-Reveal</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Inter:wght@400;500;600&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+a{color:#5D5296}a:hover{color:#232136}
+.anim *{animation-fill-mode:both !important}
+/* reveal 2.4s */
+.rv-smile{stroke-dasharray:1 1;animation:rvSmile .7s cubic-bezier(.4,0,.2,1) 0s}
+@keyframes rvSmile{0%{stroke-dashoffset:1;opacity:0}5%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+.rv-auto{animation:rvAuto .6s cubic-bezier(.3,1.35,.5,1) .5s}
+.rv-pharm{animation:rvPharm .6s cubic-bezier(.3,1.35,.5,1) .5s}
+@keyframes rvAuto{0%{transform:translateX(-28px);opacity:0}40%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes rvPharm{0%{transform:translateX(28px);opacity:0}40%{opacity:1}100%{transform:none;opacity:1}}
+.rv-line{stroke-dasharray:1 1;animation:rvLine .5s cubic-bezier(.4,0,.2,1) 1.15s}
+@keyframes rvLine{0%{stroke-dashoffset:1}100%{stroke-dashoffset:0}}
+.rv-node{transform-box:fill-box;transform-origin:center;animation:rvNode .3s cubic-bezier(.3,1.6,.5,1) 1.55s}
+@keyframes rvNode{0%{transform:scale(0)}100%{transform:scale(1)}}
+.rv-word{animation:rvWord .6s cubic-bezier(.2,.8,.2,1) 1.7s}
+@keyframes rvWord{0%{opacity:0;transform:translateX(-14px)}100%{opacity:1;transform:none}}
+/* error 1.6s */
+.er-shake{animation:erShake .55s ease-in-out 0s}
+@keyframes erShake{0%,100%{transform:none}15%{transform:translateX(-4px) rotate(-2deg)}30%{transform:translateX(4px) rotate(2deg)}45%{transform:translateX(-3px) rotate(-1.5deg)}60%{transform:translateX(3px) rotate(1.5deg)}75%{transform:translateX(-2px)}90%{transform:translateX(1px)}}
+.er-intact{animation:erOut .01s linear .55s}
+@keyframes erOut{from{opacity:1}to{opacity:0}}
+.er-pieces{animation:erIn .01s linear .55s}
+@keyframes erIn{from{opacity:0}to{opacity:1}}
+.er-a{animation:erA .5s cubic-bezier(.2,1.4,.4,1) .55s}
+.er-b{animation:erB .5s cubic-bezier(.2,1.4,.4,1) .55s}
+@keyframes erA{from{transform:none}to{transform:translate(-5px,2px) translate(40px,60px) rotate(-4deg) translate(-40px,-60px)}}
+@keyframes erB{from{transform:none}to{transform:translate(5px,-2px) translate(70px,60px) rotate(4deg) translate(-70px,-60px)}}
+.er-hair{animation:erIn .2s ease-out .6s}
+.er-chip{transform-box:fill-box;transform-origin:center;animation:erChip .45s cubic-bezier(.2,.9,.3,1) .58s}
+@keyframes erChip{0%{opacity:0;transform:scale(.2)}100%{opacity:1;transform:none}}
+/* loading */
+.ld-arc{transform-box:fill-box;transform-origin:center;stroke-dashoffset:-6.2;stroke-dasharray:77.6 360;animation:ldSpin 1.9s infinite}
+@keyframes ldSpin{
+0%{transform:rotate(0deg);stroke-dasharray:77.6 360;animation-timing-function:linear}
+8%{transform:rotate(0deg);stroke-dasharray:77.6 360;animation-timing-function:cubic-bezier(.45,0,.55,1)}
+28%{transform:rotate(0deg);stroke-dasharray:16 360;animation-timing-function:cubic-bezier(.5,0,.9,.6)}
+60%{transform:rotate(-180deg);stroke-dasharray:150 360;animation-timing-function:cubic-bezier(.1,.4,.3,1)}
+100%{transform:rotate(-360deg);stroke-dasharray:77.6 360}}
+/* success 1.3s */
+.sc-nod{animation:scNod 1.3s cubic-bezier(.45,0,.55,1)}
+@keyframes scNod{0%,100%{transform:none}28%{transform:translate(48.7px,48.7px) rotate(9deg) translate(-48.7px,-48.7px)}55%{transform:translate(48.7px,48.7px) rotate(-4deg) translate(-48.7px,-48.7px)}78%{transform:translate(48.7px,48.7px) rotate(1.5deg) translate(-48.7px,-48.7px)}}
+.sc-all{animation:scHop 1.3s cubic-bezier(.45,0,.55,1)}
+@keyframes scHop{0%,100%{transform:none}30%{transform:translateY(-4px)}60%{transform:translateY(1px)}}
+.sc-smile{animation:scSmile 1.3s cubic-bezier(.45,0,.55,1)}
+@keyframes scSmile{0%,100%{d:path("M20 99 Q60 127 100 99")}30%{d:path("M17 93 Q60 141 103 93")}60%{d:path("M19 97 Q60 131 101 97")}}
+/* idle loops 6s */
+.id-float{animation:idFloat 6s ease-in-out infinite}
+@keyframes idFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.id-tilt{animation:idTilt 6s ease-in-out infinite}
+@keyframes idTilt{0%,100%{transform:translate(48.7px,48.7px) rotate(-2deg) translate(-48.7px,-48.7px)}50%{transform:translate(48.7px,48.7px) rotate(2deg) translate(-48.7px,-48.7px)}}
+.id-smile{animation:idSmile 6s ease-in-out infinite}
+@keyframes idSmile{0%,100%{d:path("M20 99 Q60 127 100 99")}50%{d:path("M18 96 Q60 133 102 96")}}
+.id-line{animation:idPulse 3s ease-in-out infinite}
+@keyframes idPulse{0%,100%{opacity:1}50%{opacity:.55}}
+.id-cta{animation:idCta 2.4s ease-in-out infinite}
+@keyframes idCta{0%,100%{box-shadow:0 0 0 0 rgba(167,150,230,.55)}50%{box-shadow:0 0 0 10px rgba(167,150,230,0)}}
+@media (prefers-reduced-motion: reduce){.anim *,.anim{animation:none !important}}
+</style></head><body>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: Inter, sans-serif; background: #FFFFFF">
+<div style="height: 640px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))"><div style="position: relative; background: #F7F6FB; display: flex; align-items: center; justify-content: center"><div style="position: absolute; top: 24px; left: 28px; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #5E5878">On light</div><div class="anim"><div style="display: flex; align-items: center; gap: 20px"><svg class="" width="96" height="96" viewBox="0 0 120 120" role="img" aria-label="Mark"><defs><mask id="ck500" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#FFFFFF"></rect><g fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path class="rv-line" pathLength="1" d="M60 49 H43"></path><path class="rv-line" pathLength="1" d="M60 60 H30"></path><path class="rv-line" pathLength="1" d="M60 71 H50 V90"></path></g><g fill="#000000"><circle class="rv-node" cx="40" cy="49" r="4"></circle><circle class="rv-node" cx="27" cy="60" r="4"></circle></g></mask><mask id="rx500" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#FFFFFF"></rect><g fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="69" y="46" width="28" height="28" rx="4"></rect><path d="M76 53 V68"></path><path d="M82 53 V68"></path><path d="M88 60 V68"></path></g><rect x="86.5" y="51.5" width="5" height="5" rx="1" fill="#000000"></rect></mask></defs><g transform="translate(60 60) scale(0.84) rotate(-45) translate(-60 -79)"><path class="rv-auto" d="M57 38 H32 A22 22 0 0 0 32 82 H57 Z" fill="#A796E6" mask="url(#ck500)"></path><path class="rv-pharm" d="M63 38 H88 A22 22 0 0 1 88 82 H63 Z" fill="#5D5296" mask="url(#rx500)"></path><path class="rv-smile" pathLength="1" d="M20 99 Q60 127 100 99" fill="none" stroke="#5D5296" stroke-width="9" stroke-linecap="round"></path></g></svg><div class="rv-word"><div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 60px; line-height: 1; letter-spacing: -0.03em; white-space: nowrap"><span style="font-weight: 500; color: #5D5296">Auto</span><span style="font-weight: 800; color: #232136">Pharm</span></div></div></div></div></div><div style="position: relative; background: #232136; display: flex; align-items: center; justify-content: center"><div style="position: absolute; top: 24px; left: 28px; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #B4AECB">On dark</div><div class="anim"><div style="display: flex; align-items: center; gap: 20px"><svg class="" width="96" height="96" viewBox="0 0 120 120" role="img" aria-label="Mark"><defs><mask id="ck501" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#FFFFFF"></rect><g fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path class="rv-line" pathLength="1" d="M60 49 H43"></path><path class="rv-line" pathLength="1" d="M60 60 H30"></path><path class="rv-line" pathLength="1" d="M60 71 H50 V90"></path></g><g fill="#000000"><circle class="rv-node" cx="40" cy="49" r="4"></circle><circle class="rv-node" cx="27" cy="60" r="4"></circle></g></mask><mask id="rx501" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#FFFFFF"></rect><g fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="69" y="46" width="28" height="28" rx="4"></rect><path d="M76 53 V68"></path><path d="M82 53 V68"></path><path d="M88 60 V68"></path></g><rect x="86.5" y="51.5" width="5" height="5" rx="1" fill="#000000"></rect></mask></defs><g transform="translate(60 60) scale(0.84) rotate(-45) translate(-60 -79)"><path class="rv-auto" d="M57 38 H32 A22 22 0 0 0 32 82 H57 Z" fill="#8C7BD8" mask="url(#ck501)"></path><path class="rv-pharm" d="M63 38 H88 A22 22 0 0 1 88 82 H63 Z" fill="#D9D0FF" mask="url(#rx501)"></path><path class="rv-smile" pathLength="1" d="M20 99 Q60 127 100 99" fill="none" stroke="#D9D0FF" stroke-width="9" stroke-linecap="round"></path></g></svg><div class="rv-word"><div style="display: flex; flex-direction: column; gap: 12px"><div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 60px; font-weight: 800; line-height: 1; letter-spacing: 0.01em; color: #FFFFFF; white-space: nowrap">H<span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #B3A4F0; margin: 0 4px"></span>A<span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #B3A4F0; margin: 0 4px"></span>V<span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #B3A4F0; margin: 0 4px"></span>E</div><div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; color: #B4AECB; white-space: nowrap">HEALTH ACCESS &amp; VENDING EVERYWHERE</div></div></div></div></div></div></div><div style="height: 80px; box-sizing: border-box; padding: 0 28px; border-top: 1px solid #ECE9F4; display: flex; align-items: center; justify-content: space-between; gap: 16px"><div style="font-size: 14px; color: #5E5878">Smile draws in · pill halves snap together · all three circuit lines draw together · name fades in. 2.4 s</div><button onclick="replay()" style="min-height: 44px; padding: 0 20px; border: 1px solid #D9D4EA; border-radius: 10px; background: #FFFFFF; color: #232136; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>Replay</button></div>
+</div>
+<script>function replay(){document.querySelectorAll(".anim").forEach(function(el){var p=el.parentNode,n=el.cloneNode(true);p.replaceChild(n,el);});}</script></body></html>

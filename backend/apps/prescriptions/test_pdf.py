@@ -37,6 +37,19 @@ class PrescriptionPdfTests(SimpleTestCase):
         self.assertNotIn("FORBIDDEN ALIAS", text)
         self.assertIn("Doctor's signature", reader.pages[-1].extract_text())
 
+    def test_new_prescription_uses_capsule_mark_and_old_reprint_keeps_original_logo(self):
+        snapshot = fictional_snapshot()
+        legacy = PdfReader(BytesIO(render_prescription_pdf(snapshot))).pages[0]
+        modern = PdfReader(BytesIO(render_prescription_pdf({
+            **snapshot, 'brand_version': 'capsule-v1',
+        }))).pages[0]
+
+        self.assertNotIn('AutoPharm', legacy.extract_text())
+        self.assertIn('AutoPharm', modern.extract_text())
+        self.assertEqual(len(legacy.images), 1)
+        self.assertEqual(len(modern.images), 1)
+        self.assertNotEqual(legacy.images[0].data, modern.images[0].data)
+
     def test_bilingual_single_page_has_final_signature(self):
         reader = PdfReader(BytesIO(render_prescription_pdf(fictional_snapshot())))
         self.assertEqual(len(reader.pages), 1)

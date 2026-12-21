@@ -116,6 +116,50 @@
 .catalogue-search .have-button {
   border: 0;
   min-height: 52px;
+  min-inline-size: 56px;
+}
+.catalogue-search .search-keyboard-toggle {
+  border-inline-start: 1px solid var(--color-border);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.catalogue-search .search-clear {
+  background: transparent;
+  color: var(--color-primary-action);
+  box-shadow: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.catalogue-search .search-clear:hover,
+.catalogue-search .search-clear:focus-visible {
+  background: var(--color-accent-soft);
+}
+.catalogue-search .search-clear:active:not(:disabled) {
+  background: var(--color-surface-sunken);
+  transform: none;
+  translate: none;
+  box-shadow: none;
+}
+.catalogue-search .search-keyboard-toggle[aria-expanded="true"] {
+  background: var(--color-accent-soft);
+  color: var(--color-primary-dark);
+}
+.search-keyboard-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: none;
+  opacity: 0;
+  transition: grid-template-rows 180ms ease, opacity 180ms ease;
+}
+.search-keyboard-drawer[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.search-keyboard-drawer > div {
+  min-block-size: 0;
+  overflow: clip;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-keyboard-drawer { transition: none; }
 }
 .search-count {
   font-size: 15px;

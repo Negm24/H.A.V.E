@@ -2,12 +2,14 @@
 from datetime import timedelta
 from decimal import Decimal
 import secrets
+import time
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.accounts.security.errors import AuthError
 from apps.accounts.security.tokens import token_hash
 from apps.orders.models import Order
@@ -15,10 +17,11 @@ from apps.orders.services.errors import CheckoutConflict
 from apps.orders.services.order_services import mark_paid, fulfil_order, cancel_order
 from apps.payments.models import PaymentTransaction
 from apps.payments.security.return_authorization import (
-    require_checkout_session, require_terminal_session, terminal_session_active,
+    live_terminal_session, require_checkout_session, require_terminal_session,
 )
 from apps.terminals.models import Terminal
 from apps.terminals.services.maintenance import require_customer_access
+from apps.terminals.services.session_services import session_user
 from apps.observability.metrics import record_outcome
 from . import kashier_services as provider
 
@@ -172,10 +175,10 @@ def _require_collection_locked(order):
         return
     order.collection_required = True
     if order.paid_at and order.status != "CANCELLED":
-        order.collection_deadline = order.paid_at + timedelta(seconds=getattr(settings, "ORDER_COLLECTION_SECONDS", 86400))
-        from apps.orders.models import StockReservation
-        StockReservation.objects.filter(order_product__order=order, status="ACTIVE").update(expires_at=order.collection_deadline)
-    order.save(update_fields=["collection_required", "collection_deadline"])
+        from apps.orders.services.collection_services import set_collection_dates
+        set_collection_dates(order)
+    order.save(update_fields=["collection_required", "collection_deadline", "collection_reserved_until",
+                              "collection_reservation_seconds"])
     if order.paid_at:
         from apps.orders.services.order_services import _receipt
         _receipt(order)
@@ -184,6 +187,10 @@ def _require_collection_locked(order):
 def fulfil_paid_terminal(order_id):
     """Only the latest explicitly authorised live Kiosk session may dispense."""
     with transaction.atomic():
+        # PIN recovery changes the credential generation while holding this
+        # User lock. Take it before the Order and Terminal locks, in the same
+        # direction as prescription reservation and express pickup.
+        user = User.objects.select_for_update(of=("self",)).filter(customer__orders=order_id).first()
         order = Order.objects.select_for_update().get(pk=order_id)
         if order.collection_required or order.status != "PENDING" or not order.paid_at:
             return order
@@ -191,12 +198,27 @@ def fulfil_paid_terminal(order_id):
         capture = order.payments.filter(operation="CAPTURE").first()
         bound_session = (capture.return_terminal_session_id if capture else None) or order.terminal_session_id
         app = (capture.return_app if capture else "") or order.channel
-        if app != "TERMINAL" or not terminal_session_active(terminal, bound_session, order.customer_id):
+        from apps.observability.frontend_maintenance import App, Mode, state as frontend_state
+        terminal_closed = frontend_state(App.KIOSK, lock=True).mode == Mode.MAINTENANCE
+        # A warning or PIN prompt must finish before any automatic dispense.
+        state = None if terminal_closed or app != "TERMINAL" else live_terminal_session(terminal, bound_session, order.customer_id)
+        if state and order.customer_id:
+            if not user or user.pk != order.customer_id:
+                state = None
+            else:
+                try:
+                    session_user(state)
+                except AuthError:
+                    state = None
+        if not state:
             if order.customer_id:
                 _require_collection_locked(order)
             else:
-                order.status = "REVIEW_REQUIRED"
-                order.save(update_fields=["status"])
+                order = cancel_order(order.pk, "SESSION_ENDED")
+                transaction.on_commit(lambda: request_refund(Order.objects.get(pk=order.pk)))
+            return order
+        if (state.get("payment_deadline") and state["payment_limit"] > state["payment_deadline"]
+                and state["payment_deadline"] - time.time() <= 60):
             return order
         return fulfil_order(order.pk)
 
@@ -223,6 +245,8 @@ def resume_checkout(order, *, user_id, app, terminal=None, session_id=None, simu
             current_terminal = Terminal.objects.select_for_update().get(pk=terminal.pk)
             require_terminal_session(current_terminal, session_id, user_id)
         if locked.customer_id and app == "HUB":
+            from apps.observability.frontend_maintenance import guard_hub_resume
+            guard_hub_resume(locked.pk)
             _require_collection_locked(locked)
         capture = PaymentTransaction.objects.filter(order=locked, operation="CAPTURE").first()
         if capture is None:
@@ -268,6 +292,9 @@ def resume_checkout(order, *, user_id, app, terminal=None, session_id=None, simu
         require_customer_access(current_terminal)
         if app == "TERMINAL":
             require_terminal_session(current_terminal, session_id, user_id)
+        else:
+            from apps.observability.frontend_maintenance import guard_hub_resume
+            guard_hub_resume(locked.pk)
         capture = PaymentTransaction.objects.select_for_update().get(pk=capture.pk)
         if locked.paid_at or locked.status != "PENDING" or locked.expires_at <= timezone.now() or capture.status in ("SUCCEEDED", "FAILED"):
             return capture, None
@@ -305,8 +332,13 @@ def request_refund(order):
         capture = PaymentTransaction.objects.filter(order=order, operation="CAPTURE", status="SUCCEEDED").first()
         if capture is None:
             return None
+        amount = order.total_paid
+        if order.collection_reserved_until:
+            amount -= sum(line.quantity_dispensed * line.unit_price for line in order.items.all())
+        if amount <= 0:
+            return None
         refund, _ = PaymentTransaction.objects.get_or_create(order=order, operation="REFUND", defaults={
-            "amount": order.total_paid, "related_transaction": capture, "idempotency_key": f"refund:{order.pk}"})
+            "amount": amount, "related_transaction": capture, "idempotency_key": f"refund:{order.pk}"})
         return refund
 
 
@@ -364,6 +396,9 @@ def process_refund(payment_id):
             if state == "SUCCEEDED":
                 order.total_refunded = payment.amount
                 order.save(update_fields=["total_refunded"])
+                if order.collection_reserved_until:
+                    from django.db.models import F
+                    order.items.update(quantity_refunded=F("quantity_requested") - F("quantity_dispensed"))
                 transaction.on_commit(lambda: record_outcome("refund.succeeded"))
     except provider.ProviderUnavailable:
         PaymentTransaction.objects.filter(pk=payment.pk, attempts=payment.attempts).exclude(status__in=["SUCCEEDED", "FAILED"]).update(status="UNKNOWN", lease_until=None,

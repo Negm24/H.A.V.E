@@ -1,12 +1,16 @@
 import { locations, assortment, milestones } from './data.mjs'
 
-export function render(lang, fonts = false) {
+export function render(lang, fonts = false, revealMark = '') {
   const ar = lang === 'ar', i = ar ? 1 : 0
   const t = (en,arabic) => ar ? arabic : en
   const num = value => new Intl.NumberFormat(ar?'ar-EG':'en-GB').format(value)
   const month = (date,year=false) => new Intl.DateTimeFormat(ar?'ar-EG':'en-GB',{month:year?'long':'short',...(year?{year:'numeric'}:{}),timeZone:'UTC'}).format(new Date(date+'-01T12:00:00Z'))
   const clock = hour => new Intl.DateTimeFormat(ar?'ar-EG':'en-GB',{hour:'numeric',minute:'2-digit',hourCycle:'h23',timeZone:'UTC'}).format(Date.UTC(2026,0,1,hour))
-  const brand='<span class="symbol" aria-hidden="true"></span><b dir="ltr">AutoPharm</b>'
+  const wordmark = '<b class="corporate-wordmark" dir="ltr"><span>Auto</span>Pharm</b>'
+  const brand = '<img class="corporate-mark" src="/mark-light.svg" alt="">' + wordmark
+  const entryBrand = revealMark
+    ? '<span class="corporate-lockup have-logo-animation">' + revealMark + wordmark.replace('corporate-wordmark', 'corporate-wordmark rv-word') + '</span>'
+    : brand
   const arrow='<span class="arrow" aria-hidden="true">↗</span>'
   const nav=[['company',t('Company','الشركة')],['product','H.A.V.E'],['milestones',t('Growth','التطوّر')],['coverage',t('Locations','المواقع')]]
   const links=nav.map(([id,label])=>`<a href="#${id}">${label}</a>`).join('')
@@ -23,13 +27,13 @@ export function render(lang, fonts = false) {
   const dots=locations.map((s,k)=>`<button type="button" data-pin="${s.id}" aria-label="${s.name[i]} · ${s.area[i]}" aria-pressed="${k===0}" style="left:${(s.x-31.16)/.22*100}%;top:${(30.10-s.y)/.17*100}%">${num(k+1)}</button>`).join('')
   return `<!doctype html>
     <html lang="${lang}" dir="${ar?'rtl':'ltr'}">
-    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${t('Discover AutoPharm and its connected H.A.V.E network of self-service pharmacy kiosks.','تعرّف على أوتوفارم وشبكة H.A.V.E المترابطة لأكشاك المستلزمات الصيدلية ذاتية الخدمة.')}"><title>${t('AutoPharm | Connected pharmacy kiosks','أوتوفارم | شبكة أكشاك المستلزمات الصيدلية')}</title><link rel="alternate" hreflang="en" href="/"><link rel="alternate" hreflang="ar" href="/ar/">${fonts?'<link rel="stylesheet" href="/fonts.css">':''}<link rel="stylesheet" href="/site.css">
+    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${t('Discover AutoPharm and its connected H.A.V.E network of self-service pharmacy kiosks.','تعرّف على أوتوفارم وشبكة H.A.V.E المترابطة لأكشاك المستلزمات الصيدلية ذاتية الخدمة.')}"><title>${t('AutoPharm | Connected pharmacy kiosks','أوتوفارم | شبكة أكشاك المستلزمات الصيدلية')}</title><link rel="alternate" hreflang="en" href="/"><link rel="alternate" hreflang="ar" href="/ar/">${fonts?'<link rel="stylesheet" href="/fonts.css">':''}<link rel="stylesheet" href="/site.css"><link rel="icon" type="image/svg+xml" href="/app-icon.svg">
     <script type="module" src="/site.js">
     </script>
     </head>
     <body>
   <a class="skip" href="#main">${t('Skip to content','انتقل إلى المحتوى')}</a>
-  <header class="wrap"><a class="brand" href="${ar?'/ar/':'/'}">${brand}</a>
+  <header class="wrap"><a class="brand" href="${ar?'/ar/':'/'}">${entryBrand}</a>
     <nav aria-label="${t('Main navigation','التنقل الرئيسي')}">${links}</nav>
     <div class="header-end"><a data-language href="${ar?'/':'/ar/'}" lang="${ar?'en':'ar'}">${ar?'English':'العربية'}</a><a class="outline" href="#contact">${t('Contact us','تواصل معنا')} ${arrow}</a>
     </div>

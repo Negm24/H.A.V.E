@@ -3,6 +3,8 @@
   "search": "Search",
   "searchPlaceholder": "Search medicines or ingredients",
   "clearSearch": "Clear search",
+  "hideKeyboard": "Hide keyboard",
+  "showKeyboard": "Show keyboard",
   "cart": "Your cart",
   "cartCount": "Cart · {{count}}",
   "help": "Need help choosing?",

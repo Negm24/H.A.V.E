@@ -15,10 +15,18 @@
 .hub-rx-eyebrow { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:650; color:var(--rx-accent); letter-spacing:.025em; }
 .hub-rx-eyebrow .hub-rx-icon { width:18px; height:18px; }
 .hub-rx-refresh { display:inline-flex; align-items:center; gap:8px; background:var(--rx-surface); flex-shrink:0; }
-.hub-rx-tabs { display:flex; gap:5px; padding:5px; border:1px solid var(--rx-border); border-radius:15px; background:#eae7f3; width:fit-content; margin:26px 0 20px; }
-.hub-rx-tabs button { display:flex; align-items:center; justify-content:center; gap:10px; min-height:44px; border:1px solid transparent; border-radius:11px; padding:8px 20px; background:transparent; color:var(--rx-muted); cursor:pointer; font-weight:550; }
+.hub-rx-tabs { position:relative; display:flex; gap:5px; padding:5px; border:1px solid var(--rx-border); border-radius:15px; background:#eae7f3; width:fit-content; margin:26px 0 20px; }
+.hub-rx-tabs[data-measured=true]::before {
+  content:""; position:absolute; left:0; inset-block:5px; width:var(--rx-tab-width);
+  transform:translateX(var(--rx-tab-x)); border-radius:11px; background:var(--rx-surface);
+  box-shadow:0 3px 9px #423a6a0d; pointer-events:none;
+  transition:transform 220ms ease, width 220ms ease;
+}
+.hub-rx-tabs button { position:relative; display:flex; align-items:center; justify-content:center; gap:10px; min-height:44px; border:1px solid transparent; border-radius:11px; padding:8px 20px; background:transparent; color:var(--rx-muted); cursor:pointer; font-weight:550; }
 .hub-rx-tabs button > span { padding:3px 7px; border-radius:7px; font-size:12px; background:#dcd7e9; color:var(--rx-primary); }
-.hub-rx-tabs [aria-selected=true] { background:var(--rx-surface); color:var(--rx-primary); border-color:#fff; box-shadow:0 3px 9px #423a6a0d; }
+.hub-rx-tabs [aria-selected=true] { color:var(--rx-primary); }
+.hub-rx-tabs:not([data-measured=true]) [aria-selected=true] { background:var(--rx-surface); }
+@media (prefers-reduced-motion:reduce) { .hub-rx-tabs[data-measured=true]::before { transition:none; } }
 .hub-rx-tabs [aria-selected=true] > span { background:#efebf8; }
 .hub-rx-list { display:grid; gap:14px; }
 .hub-rx-card { display:flex; align-items:center; gap:20px; padding:24px; background:var(--rx-surface); border:1px solid var(--rx-border); border-radius:20px; text-decoration:none; position:relative; }
@@ -36,9 +44,9 @@
 .hub-rx-card-end small .hub-rx-icon { width:15px; height:15px; }
 .hub-rx-open { display:inline-flex; align-items:center; gap:12px; min-height:44px; border-radius:11px; background:var(--rx-soft); padding:10px 14px; color:var(--rx-primary); font-size:13px; font-weight:650; }
 .hub-rx-status { display:inline-flex; align-items:center; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; background:#eeedf3; color:#514c62; line-height:1.4; flex:0 0 auto; }
-.hub-rx-status.is-active { background:var(--rx-green-soft); color:var(--rx-green); }
-.hub-rx-status.is-expired, .hub-rx-status.is-disputed { background:var(--rx-amber-soft); color:var(--rx-amber); }
-.hub-rx-status.is-revoked { background:#fde9e6; color:var(--rx-red); }
+.hub-rx-status.is-active, .hub-rx-status.is-fulfilled { background:var(--rx-green-soft); color:var(--rx-green); }
+.hub-rx-status.is-disputed { background:var(--rx-amber-soft); color:var(--rx-amber); }
+.hub-rx-status.is-revoked, .hub-rx-status.is-expired { background:#fde9e6; color:var(--rx-red); }
 .hub-rx-claim { padding:24px; border:1px solid #d7cce9; background:linear-gradient(110deg,#f1ecfa,#faf8ff); border-radius:20px; }
 .hub-rx-claim-heading { display:flex; align-items:flex-start; gap:16px; }
 .hub-rx-claim h2 { margin:0 0 6px; font-size:18px; font-weight:650; }
@@ -242,3 +250,67 @@
 @keyframes rx-dialog-reveal { from { opacity:.4; translate:0 10px; scale:.985; } to { opacity:1; translate:0 0; scale:1; } }
 @keyframes rx-backdrop-reveal { from { opacity:0; } to { opacity:1; } }
 @keyframes rx-refresh { to { rotate:360deg; } }
+
+.hub-rx-locations { margin-bottom:30px; }
+.hub-rx-location-heading { display:flex; justify-content:space-between; gap:16px; align-items:center; margin-bottom:18px; }
+.hub-rx-location-heading h2 { font-weight:650; }
+.hub-rx-location-heading p { color:var(--rx-muted); font-size:14px; margin:6px 0; max-width:620px; }
+.hub-rx-location-heading button { border:1px solid var(--rx-border); background:white; color:var(--rx-primary); border-radius:12px; padding:12px 18px; min-height:44px; cursor:pointer; flex-shrink:0; }
+.hub-rx-location-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:18px; }
+.hub-rx-location-card { background:white; border:1px solid var(--rx-border); border-radius:20px; overflow:hidden; box-shadow:0 5px 20px #423a6a06; }
+.hub-rx-location-card.is-selected { border-color:var(--rx-accent); box-shadow:0 0 0 2px #9181d025; }
+.hub-rx-location-body { padding:20px; }
+.hub-rx-location-state { color:var(--rx-primary); font-size:12px; font-weight:650; }
+.hub-rx-location-body h3 { font-size:20px; font-weight:650; margin:8px 0; }
+.hub-rx-location-body p { font-size:14px; color:var(--rx-muted); overflow-wrap:anywhere; margin:0 0 20px; }
+.hub-rx-location-actions { display:flex; align-items:center; gap:16px; justify-content:space-between; flex-wrap:wrap; }
+.hub-rx-location-actions button { display:flex; gap:18px; justify-content:space-between; align-items:center; background:var(--rx-accent); color:white; border:1px solid var(--rx-accent); border-radius:12px; min-height:48px; padding:12px 18px; cursor:pointer; }
+.hub-rx-location-actions button[aria-pressed=true] { background:var(--rx-soft); color:var(--rx-primary); }
+.hub-rx-location-actions button:disabled { opacity:.6; cursor:default; }
+.hub-rx-location-actions a { font-size:13px; min-height:44px; display:inline-flex; align-items:center; }
+@media(max-width:600px) { .hub-rx-location-heading { align-items:flex-start; flex-wrap:wrap; } }
+@media(prefers-reduced-motion:no-preference) { .hub-rx-location-card { animation:rx-detail-reveal 250ms ease-out both; transition:border-color 200ms,box-shadow 200ms; } .hub-rx-location-actions button { transition:background 180ms,box-shadow 180ms; } }
+
+@media(min-width:701px) { .hub-rx-location-card:only-child { display:grid; grid-template-columns:minmax(240px,36%) 1fr; } .hub-rx-location-card:only-child .hub-rx-map { height:100%; min-height:190px; } }
+
+.hub-rx-location-card.is-unavailable .hub-rx-location-state { color:var(--rx-amber); }
+
+.hub-rx-location-title { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:8px 0 14px; }
+.hub-rx-location-title h3 { margin:0; }
+.hub-rx-coverage { font-size:12px; line-height:1.6; font-weight:600; padding:5px 9px; border-radius:8px; color:var(--rx-muted); background:#f1eff6; }
+.hub-rx-coverage.is-all { color:var(--rx-green); background:var(--rx-green-soft); }
+.hub-rx-coverage.is-some { color:var(--rx-amber); background:var(--rx-amber-soft); }
+.hub-rx-coverage.is-none { color:var(--rx-red); background:#fde9e6; }
+.hub-rx-location-card.has-no-medicines { border-right:4px solid var(--rx-red); }
+.hub-rx-location-body .hub-rx-no-stock { display:flex; align-items:flex-start; gap:8px; font-size:13px; color:var(--rx-red); margin-bottom:14px; }
+.hub-rx-no-stock > span { display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; width:20px; height:20px; flex-shrink:0; font-weight:700; }
+
+
+.hub-rx-nearest { position:fixed; z-index:900; top:max(18px,env(safe-area-inset-top)); right:max(18px,env(safe-area-inset-right)); width:min(380px,calc(100vw - 32px)); background:#fff; color:#292139; border:1px solid #d9d1e7; border-radius:22px; padding:18px; box-shadow:0 18px 55px #30244526; overflow:hidden; }
+.hub-rx-nearest[dir=rtl] { right:auto; left:max(18px,env(safe-area-inset-left)); }
+.hub-rx-nearest-heading { display:flex; align-items:center; gap:10px; }
+.hub-rx-nearest-pin { display:grid; place-items:center; background:#f1edf8; color:#615295; border-radius:13px; width:40px; height:40px; flex-shrink:0; }
+.hub-rx-nearest-pin svg { width:24px; height:24px; }
+.hub-rx-nearest p { font-size:14px; line-height:1.7; margin:14px 0; }
+.hub-rx-nearest button { cursor:pointer; min-height:44px; border:1px solid #ddd5eb; border-radius:12px; background:#f8f6fb; color:#51436f; padding:10px 16px; font:inherit; font-size:14px; }
+.hub-rx-nearest .hub-rx-nearest-close { margin-inline-start:auto; padding:0; width:36px; min-height:36px; font-size:24px; background:transparent; border:0; }
+.hub-rx-nearest button.is-primary { background:#615295; border-color:#615295; color:white; font-weight:600; }
+.hub-rx-nearest-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.hub-rx-nearest-countdown { height:3px; margin:16px -18px -18px; background:#eee9f5; }
+.hub-rx-nearest-countdown span { display:block; height:100%; background:#8975bb; }
+@media(prefers-reduced-motion:no-preference) { .hub-rx-nearest { animation:rx-dialog-reveal 300ms cubic-bezier(.2,.8,.2,1) both; } .hub-rx-nearest.is-searching .hub-rx-nearest-pin svg { animation:rx-pin-pulse 1.5s ease-in-out infinite; } }
+@keyframes rx-pin-pulse { 50% { transform:translateY(-4px); opacity:.55; } }
+
+.hub-rx-order-progress { margin:24px 0; display:grid; gap:14px; }
+.hub-rx-order-progress article { display:flex; align-items:center; gap:20px; border:1px solid #c5dfd4; background:#f1faf5; padding:24px; border-radius:22px; }
+.hub-rx-order-progress h2 { font-size:19px; margin:0 0 12px; color:#207352; }
+.hub-rx-order-progress p { margin:6px 0; font-size:14px; }
+.hub-rx-order-progress small,.hub-rx-order-progress bdi { display:block; margin-top:8px; font-size:12px; }
+.hub-app .hub-prescriptions .hub-rx-order-progress article > a.hub-rx-order-action { margin-inline-start:auto; display:flex; gap:10px; align-items:center; background:var(--rx-primary); color:white; border-radius:12px; min-height:48px; padding:12px 18px; text-decoration:none; font-weight:600; }
+@media(max-width:600px) { .hub-rx-order-progress article { flex-wrap:wrap; padding:18px; gap:12px; } .hub-rx-order-action { width:100%; justify-content:center; margin:0; } }
+
+.hub-rx-status.is-paid-collection { padding:0; overflow:hidden; background:transparent; color:inherit; }
+.hub-rx-status.is-paid-collection .hub-rx-paid { padding:6px 8px 6px 10px; color:var(--rx-green); background:var(--rx-green-soft); }
+.hub-rx-status.is-paid-collection .hub-rx-awaiting { padding:6px 10px 6px 8px; color:var(--rx-amber); background:var(--rx-amber-soft); }
+[dir=rtl] .hub-rx-status.is-paid-collection .hub-rx-paid { padding-inline:10px 8px; }
+[dir=rtl] .hub-rx-status.is-paid-collection .hub-rx-awaiting { padding-inline:8px 10px; }

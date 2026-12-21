@@ -1,3 +1,4 @@
+import { checkCartHover } from './cart-visual'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const origin = 'http://localhost:5174'
@@ -84,6 +85,7 @@ test('Hub browse, sort, search, details and saved cart use customer APIs without
   await expect(page.locator('#cart-button svg')).toBeVisible()
   await expect(page.locator('#cart-button .have-cart-badge')).toHaveText('1')
   await expect(page.locator('#cart-button')).toHaveText('1')
+  await checkCartHover(page)
   if (process.env.E2E_VISUAL === 'true') await page.screenshot({ path: 'test-results/hub-cart-button.png', fullPage: true })
   await page.getByRole('link', { name: '⌕ Search', exact: true }).click()
   await page.getByLabel('Search medicines or ingredients').fill('panadl')

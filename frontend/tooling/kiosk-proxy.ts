@@ -8,6 +8,7 @@ const methods = new Map([
   ['/api/v1/terminals/availability/', 'GET'],
   ['/api/v1/terminals/heartbeat/', 'POST'],
   ['/api/v1/terminals/sessions/', 'POST'],
+  ['/api/v1/terminals/sessions/payment/', 'POST'],
   ['/api/v1/terminals/sessions/activity/', 'POST'],
   ['/api/v1/terminals/sessions/end/', 'POST'],
   ['/api/v1/auth/customers/terminal/login/', 'POST'],
@@ -15,13 +16,23 @@ const methods = new Map([
   ['/api/v1/auth/customers/terminal/qr-login/', 'POST'],
 ])
 
+const historyPaths = new Set([
+  '/api/v1/terminals/orders/history/',
+  '/api/v1/terminals/prescriptions/history/',
+])
+
 export function terminalMethod(path: string): string | undefined {
+  if (historyPaths.has(path)) return 'GET'
+  if (/^\/api\/v1\/terminals\/prescriptions\/(?:[0-9a-f-]{36}\/)?$/.test(path)) return 'GET'
+  if (/^\/api\/v1\/terminals\/prescriptions\/[0-9a-f-]{36}\/claim\/$/.test(path)) return 'POST'
+  if (/^\/api\/v1\/terminals\/orders\/prescriptions\/[0-9a-f-]{36}\/checkout\/$/.test(path)) return 'POST'
   if (/^\/api\/v1\/terminals\/orders\/pickup\/(?:scan|confirm|dismiss)\/$/.test(path)) return 'POST'
   if (path === '/api/v1/terminals/orders/') return 'GET'
   if (path === '/api/v1/terminals/orders/summary/') return 'GET'
   if (path === '/api/v1/terminals/orders/checkout/') return 'POST'
   if (/^\/api\/v1\/terminals\/orders\/[0-9a-f-]{36}\/(?:result\/)?$/.test(path)) return 'GET'
-  if (/^\/api\/v1\/terminals\/orders\/[0-9a-f-]{36}\/(?:cancel|collect|reorder|resume|result\/(?:end|activity|continue))\/$/.test(path)) return 'POST'
+  if (/^\/api\/v1\/terminals\/orders\/[0-9a-f-]{36}\/collect\/$/.test(path)) return 'GET,POST'
+  if (/^\/api\/v1\/terminals\/orders\/[0-9a-f-]{36}\/(?:cancel|reorder|resume|result\/(?:end|activity|continue))\/$/.test(path)) return 'POST'
   if (path === '/api/v1/terminals/catalogue/categories/' || path === '/api/v1/terminals/catalogue/products/') return 'GET'
   if (/^\/api\/v1\/terminals\/catalogue\/products\/[1-9][0-9]*\/$/.test(path)) return 'GET'
   if (path === '/api/v1/terminals/cart/') return 'GET,DELETE'
@@ -42,9 +53,9 @@ export function trustedKioskRequest(req: Pick<IncomingMessage, 'headers' | 'meth
   return sameOrigin || (!origin && req.headers['sec-fetch-site'] === 'same-origin')
 }
 
-function fail(res: ServerResponse, status: number, detail: string) {
+function fail(res: ServerResponse, status: number, detail: string, code?: string) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-  res.end(JSON.stringify({ detail }))
+  res.end(JSON.stringify({ detail, code }))
 }
 
 function forward(target: URL, method: string, headers: Headers, body?: Buffer): Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }> {
@@ -97,8 +108,9 @@ export function kioskProxy(testCredentials?: Record<string, string>): Plugin {
         if (!trustedKioskRequest(req)) return fail(res, 403, 'Use the installed kiosk application.')
         const selector = req.headers['x-terminal-simulator']
         const device = resolveTerminalCredentials(credentials, typeof selector === 'string' ? selector : undefined)
-        const { serial, key } = device ?? {}
-        if (!serial || !key) return fail(res, 503, 'Terminal device configuration is unavailable.')
+        if (!device || Array.isArray(selector)) return fail(res, 404, 'This kiosk link is not recognized.', 'terminal_link_unknown')
+        const { serial, key } = device
+        if (!serial || !key) return fail(res, 503, 'Terminal device configuration is unavailable.', 'terminal_setup_required')
         try {
           const chunks: Buffer[] = []
           let size = 0
@@ -119,10 +131,21 @@ export function kioskProxy(testCredentials?: Record<string, string>): Plugin {
           // General Hub/owner cookies must never be forwarded to device routes.
           const resultCookie = req.headers.cookie?.split(';').map(item => item.trim()).filter(item => /^have_payment_[a-f0-9]{32}=/.test(item)).join('; ')
           if (path.startsWith('/api/v1/terminals/orders/') && resultCookie) headers.set('Cookie', resultCookie)
-          const response = await forward(new URL(path, process.env.BACKEND_ORIGIN || 'http://127.0.0.1:8000'), req.method!, headers,
+          const target = new URL(path, process.env.BACKEND_ORIGIN || 'http://127.0.0.1:8000')
+          if (historyPaths.has(path)) {
+            const query = new URLSearchParams(req.url?.slice(path.length))
+            for (const key of ['view', 'page']) {
+              const value = query.get(key)
+              if (value !== null) target.searchParams.set(key, value)
+            }
+          }
+          const response = await forward(target, req.method!, headers,
             req.method === 'GET' || !size ? undefined : Buffer.concat(chunks))
           if (response.status !== 204 && !String(response.headers['content-type']).includes('application/json')) {
             return fail(res, 503, 'Terminal service returned an invalid response.')
+          }
+          if (path === '/api/v1/terminals/availability/' && response.status === 401) {
+            return fail(res, 503, 'Terminal device configuration is unavailable.', 'terminal_setup_required')
           }
           res.statusCode = response.status
           res.setHeader('Content-Type', 'application/json')

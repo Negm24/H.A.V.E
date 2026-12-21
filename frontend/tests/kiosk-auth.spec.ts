@@ -42,7 +42,6 @@ async function pinLogin(page: Page, pin = '4826') {
   await page.getByLabel('Egyptian phone number').fill('01099998876')
   await page.getByRole('button', { name: 'Enter PIN', exact: true }).click()
   await page.getByLabel('Four-digit PIN', { exact: true }).fill(pin)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
 async function openQrLogin(page: Page) {
@@ -90,11 +89,55 @@ test('PIN login rotates token, profile is real-shaped/read-only, sign-out clears
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([])
 })
 
-test('wrong PIN retains guest and clears the PIN', async ({ page }) => {
+test('wrong PIN retains guest and clears both credentials', async ({ page }) => {
   await mockTerminal(page); await start(page); await pinLogin(page, '9999')
   await expect(page.getByRole('alert')).toContainText('incorrect')
+  await expect(page.getByRole('alert')).toHaveCSS('border-inline-start-width', '3px')
   await expect(page).toHaveURL(/\/auth\/pin$/)
-  await expect(page.getByLabel('Four-digit PIN', { exact: true })).toHaveValue('')
+  const phone = page.locator('input[name="phone"]')
+  await expect(phone).toHaveValue('')
+  await expect(phone).toBeFocused()
+  await expect(page.getByRole('alert').locator('svg')).toBeVisible()
+})
+
+for (const arabic of [false, true]) test(`touch keypad waits for Enter PIN and submits on the fourth digit in ${arabic ? 'Arabic' : 'English'}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  const calls = await mockTerminal(page)
+  await start(page, arabic)
+  await page.getByRole('button', { name: arabic ? /الدخول بالرمز الشخصي/ : /Sign in with PIN/ }).click()
+  const phone = page.locator('input[name="phone"]')
+  for (const digit of '01099998876') {
+    await page.locator('.numeric-keypad').getByRole('button', { name: digit, exact: true }).click()
+    await expect(phone).toBeVisible()
+  }
+  await expect(phone).toHaveValue('01099998876')
+  expect(calls.filter(call => call.path.endsWith('/terminal/login/'))).toHaveLength(0)
+  await page.getByRole('button', { name: arabic ? 'إدخال الرمز' : 'Enter PIN', exact: true }).click()
+  const pin = page.locator('input[name="pin"]')
+  await expect(pin).toBeVisible()
+  await expect(page.getByRole('button', { name: arabic ? 'تسجيل الدخول' : 'Sign in', exact: true })).toHaveCount(0)
+  for (const digit of '482') {
+    await page.locator('.numeric-keypad').getByRole('button', { name: digit, exact: true }).click()
+  }
+  await expect(pin).toHaveValue('482')
+  expect(calls.filter(call => call.path.endsWith('/terminal/login/'))).toHaveLength(0)
+  await page.locator('.numeric-keypad').getByRole('button', { name: '6', exact: true }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  expect(calls.filter(call => call.path.endsWith('/terminal/login/'))).toHaveLength(1)
+})
+
+test('a connection failure preserves the PIN and waits for an explicit retry', async ({ page }) => {
+  const calls = await mockTerminal(page)
+  await page.route('**/terminal/login/', route => route.fulfill({ status: 503, json: {} }), { times: 1 })
+  await start(page)
+  await pinLogin(page, '٤٨٢٦')
+  const retry = page.getByRole('button', { name: 'Try again', exact: true })
+  await expect(retry).toBeVisible()
+  await expect(page.locator('input[name="pin"]')).toHaveValue('4826')
+  expect(calls.filter(call => call.path.endsWith('/terminal/login/'))).toHaveLength(0)
+  await retry.click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  expect(calls.filter(call => call.path.endsWith('/terminal/login/'))).toHaveLength(1)
 })
 
 test('QR waits for automatic approval and completes once', async ({ page }) => {

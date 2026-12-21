@@ -10,6 +10,7 @@
 development/access.local.json
 development/*.local.json
 development/*.local.txt
+development/host-agent-launcher-*.local.exe
 development/host-agent-state.json*
 infrastructure/host-agent/.state/
 # Local SQL editor sessions and personal planning scratchpad (not app source)

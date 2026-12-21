@@ -286,7 +286,9 @@ class CheckoutRecoveryApiTests(SessionFixtures, TestCase):
         version = self.add()
         with patch.object(provider, "create_session", side_effect=provider.ProviderUnavailable(definitive=True)):
             result = self.checkout(version)
-        self.assertEqual(result.status_code, 503)
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data["order"]["status"], "CANCELLED")
+        self.assertIsNone(result.data["checkout_url"])
         current = self.terminal_call("get", "cart/")
         self.assertEqual(current.data["version"], version)
         self.assertEqual(current.data["total_quantity"], 3)

@@ -4,7 +4,7 @@ import { terminalApi, type CustomerIdentity, type TerminalSession } from '@have/
 import type { PaymentContinuedSession } from '@have/shared/api/purchase'
 import { createSessionController } from '../services/session-controller'
 
-const customer: CustomerIdentity = { id: 'HAV-C678-000000000001', account_type: 'CUSTOMER', first_name: 'Ahmed', last_name: 'Sherif', phone_number: '+201012345678', email: 'test@example.test', date_of_birth: '24-01-2005', phone_verified_at: '2026-10-10T00:00:00Z' }
+const customer: CustomerIdentity = { id: 'HAV-C678-000000000001', account_type: 'CUSTOMER', first_name: 'Ahmed', last_name: 'Sherif', phone_number: '+201012345678', email: 'test@example.test', date_of_birth: '24-01-2005', phone_verified_at: '2026-10-10T00:00:00Z', email_verified_at: null }
 const guest: TerminalSession = { session_id: 'test', session_token: 'guest-secret', token_type: 'Bearer', idle_expires_in: 240 }
 const loggedIn: TerminalSession = { ...guest, session_token: 'customer-secret', customer }
 

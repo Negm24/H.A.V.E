@@ -1,6 +1,10 @@
 .terminal-pickup-launch { margin-top:20px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .terminal-pickup-launch p { margin:0; font-size:17px; }
+.terminal-pickup-launch bdi { margin-inline-start:8px; }
 .terminal-pickup { position:absolute; inset:0; z-index:30; background:#f3f5fe; color:#292b31; padding:32px 70px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; }
+.terminal-pickup-language { position:absolute; inset-block-start:20px; inset-inline-end:28px; display:flex; gap:8px; }
+.terminal-pickup-language button { min-height:56px; }
+.terminal-pickup-language [aria-pressed="true"] { border-color:var(--color-primary); background:var(--color-accent-soft); }
 .terminal-pickup h1 { font-size:32px; margin:0 0 12px; }
 .terminal-pickup p { margin:9px 0; font-size:19px; }
 .terminal-pickup-count { font-size:34px; color:#5d5294; margin:14px 0; }

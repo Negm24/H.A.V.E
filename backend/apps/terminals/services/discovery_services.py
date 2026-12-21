@@ -26,6 +26,8 @@ def collection_terminals(user_id):
     for index, terminal in enumerate(terminals):
         row = {field: getattr(terminal, field) for field in (
             "serial_number", "display_name", "address_en", "address_ar", "status", "is_disabled")}
+        row["latitude"] = str(terminal.latitude)
+        row["longitude"] = str(terminal.longitude)
         row["maintenance_enabled"] = terminal.maintenance_enabled
         row["maintenance"] = terminal.maintenance_enabled
         row["unavailable_reason"] = ("This Kiosk is disabled." if terminal.is_disabled else

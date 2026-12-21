@@ -43,7 +43,9 @@ def _operate(terminal, mode, raw_token="", *, user=None, qr_proof=None):
         from .maintenance import require_customer_access
         require_customer_access(terminal)
     if mode == "start":
+        from apps.observability.frontend_maintenance import App, guard_entry
         from apps.orders.services.pickup_services import active_pickup
+        guard_entry(App.KIOSK)
         if active_pickup(terminal):
             raise AuthError("A pickup is being confirmed. Please wait.", 409)
     now = time.time()
@@ -80,6 +82,8 @@ def session_response(state, token=None):
         settings.TERMINAL_IDLE_SECONDS - (time.time() - state["last_activity_at"]),
         settings.TERMINAL_MAX_SECONDS - (time.time() - state["started_at"]),
     )
+    if state.get("payment_deadline"):
+        remaining = min(state["payment_deadline"], state["payment_limit"]) - time.time()
     result = {"session_id": state["session_id"], "idle_expires_in": max(0, math.ceil(remaining))}
     if token:
         result.update(session_token=token, token_type="Bearer")

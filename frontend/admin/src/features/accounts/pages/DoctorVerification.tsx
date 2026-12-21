@@ -1,3 +1,4 @@
+import { BrandLoading } from '@have/shared/brand'
 import { useEffect, useState } from 'react'
 import { Button } from '@have/shared/ui/controls'
 import { Field } from '@have/shared/ui/forms'
@@ -44,7 +45,7 @@ export function DoctorVerification({ id }: { id: string }) {
         <div className="admin-verification-documents" aria-label="Verification documents">{data.documents.map(item => <button type="button" key={item.kind} aria-pressed={selected === item.kind} onClick={() => select(item.kind)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h5" /></svg><span>{labels[item.kind]}<small>{date(item.uploaded_at)}</small></span></button>)}</div>
         <div className="admin-verification-preview">
           <header><strong>{selected ? labels[selected] : 'Select a document'}</strong>{image && <Button type="button" onClick={() => setZoom(value => !value)} aria-pressed={zoom}>{zoom ? 'Fit image' : 'Zoom image'}</Button>}</header>
-          {loading && <p role="status">Loading private image…</p>}
+          {loading && <BrandLoading>Loading private image…</BrandLoading>}
           {imageError && <p role="alert" className="admin-error">{imageError}</p>}
           {image && <div className={`admin-verification-image ${zoom ? 'is-zoomed' : ''}`} tabIndex={zoom ? 0 : undefined} role={zoom ? 'region' : undefined} aria-label={zoom ? 'Scrollable enlarged verification image' : undefined}><img src={image} alt={selected ? labels[selected] : 'Verification document'} /></div>}
           {document && <small className="admin-muted">Uploaded {date(document.uploaded_at)} · Private evidence</small>}
@@ -59,7 +60,7 @@ export function DoctorVerification({ id }: { id: string }) {
             <Field label="Specialty · Arabic (optional)" dir="rtl" lang="ar" value={fields.specialty_ar} maxLength={100} onChange={event => setFields(before => ({ ...before, specialty_ar: event.target.value }))} />
           </div>
           {task.error && <p role="alert" className="admin-error">{task.error}</p>}{notice && <p role="status" className="admin-success">{notice}</p>}
-          <div className="admin-form-actions"><Button disabled={task.busy}>{task.busy ? 'Saving…' : 'Save professional details'}</Button></div>
+          <div className="admin-form-actions"><Button pending={task.busy}>Save professional details</Button></div>
         </form>
       </details>
     </>}

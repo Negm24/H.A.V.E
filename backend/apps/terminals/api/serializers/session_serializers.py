@@ -11,3 +11,9 @@ class TerminalSessionOutputSerializer(serializers.Serializer):
     session_token = serializers.CharField(required=False)
     token_type = serializers.CharField(required=False)
     customer = CustomerIdentityOutputSerializer(required=False)
+
+
+class TerminalPaymentSessionInputSerializer(serializers.Serializer):
+    order_id = serializers.UUIDField()
+    action = serializers.ChoiceField(choices=["open", "warning", "answer", "extend", "exit"])
+    pin = serializers.RegexField(r"^[0-9]{4}$", required=False, write_only=True)

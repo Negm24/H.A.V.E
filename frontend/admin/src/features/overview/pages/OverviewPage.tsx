@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useScreenReady } from '@have/shared/telemetry/react'
+import { PageLoadFailure } from '@have/shared/brand'
 import { ownerApi } from '@have/shared/api/owner'
-import { amount, date, number, text, useRead } from '../../../app/hooks'
-import { Badge, PageHeader, Panel, ReadState, RecordsTable } from '../../../components/ui'
+import { amount, date, number, text, useLiveMetrics, useRead } from '../../../app/hooks'
+import { Badge, MonitoringStatus, PageHeader, Panel, ReadState, RecordsTable } from '../../../components/ui'
 import { Bars, Columns, Donut, ShoppingHeatmap, History, percentile, record, rows } from '../../../components/charts'
 
 import { ExpirySummary } from '../components/ExpirySummary'
 import { FleetCards } from '../components/FleetCards'
 import { ApiLatencyChart, ResourcePillars } from '../components/SystemCharts'
+import { CurrentResources } from '../../../components/CurrentResources'
 
 const cards = [
   ['pending_doctors', 'Pending doctors', '/doctors'],
   ['review_payments', 'Payments to review', '/orders?financial_attention=NEEDS_ATTENTION'],
-  ['pending_receipts', 'Receipt deliveries', '/orders?receipt_pending=1'],
+  ['pending_reservation_requests', 'Reservation requests', '/orders?reservation_requests=1'],
   ['low_stock', 'Low-stock lines (≤5 packs)', '/inventory'],
 ] as const
 
@@ -22,13 +24,18 @@ export function OverviewPage() {
   const [analytics, setAnalytics] = useState('products'), [measure, setMeasure] = useState('amount')
   const counts = useRead(signal => ownerApi.overview(signal), 'overview', 15_000)
   const business = useRead(signal => ownerApi.business(period, signal), `business:${period}`, 15_000)
+  const live = useLiveMetrics()
   const system = useRead(signal => ownerApi.system(60, signal), 'overview-system', 15_000)
   const fleet = useRead(signal => ownerApi.fleet(signal, period), `overview-fleet:${period}`, 15_000)
   const machineHistory = useRead(signal => ownerApi.history(60, '', signal, 'machine'), 'overview-history', 15_000)
-  const data = business.data, stats = record(data?.analytics), tech = system.data
+  const data = business.data, stats = record(data?.analytics)
+  const tech = !live.error && Array.isArray(live.data?.services) ? { ...system.data, ...live.data } : system.data
+  const containers = rows(tech?.services)
+  const running = containers.filter(row => row.state === 'running').length
   const machineData = fleet.data, waiting = record(machineData?.waiting_collections), collection = record(machineData?.collection_outcomes)
   const orderLink = (extra: Record<string, string> = {}) => '/orders?' + new URLSearchParams({ period, ...(data ? { start: String(data.start), end: String(data.end) } : {}), ...extra })
   useScreenReady(!!counts.data && !counts.error)
+  if ([counts, business, system, fleet].every(read => read.error && !read.data)) return <PageLoadFailure app="admin" />
   return <>
     <PageHeader title="Overview" description="Business, system health and the Kiosk network." />
     <ReadState {...counts} />
@@ -46,17 +53,15 @@ export function OverviewPage() {
     </>}
 
     <div className="dashboard-section-heading"><h2>System health</h2><Link to="/technical">Inspect system ↗</Link></div><ReadState {...system} />
-    {tech && <><Panel title="Services now"><div className="dashboard-service-strip">{rows(tech.services).map(service => <Link key={String(service.service)} to={`/technical?tab=health&service=${String(service.service)}`}><strong>{text(service.service)}</strong><Badge value={service.state} tone={service.state === 'running' ? 'positive' : service.state === 'exited' ? 'negative' : undefined} /><small>{text(service.health)}</small></Link>)}</div></Panel><div className="dashboard-grid"><Panel title="API response time" description="Last hour · Backend processing time · p95 estimate"><strong className="dashboard-large-value">{percentile(record(tech.api).p95)}</strong><ApiLatencyChart series={rows(record(tech.api).series)} range={tech.range} intervalSeconds={number(record(tech.api).sampling_interval_seconds) || 60} /></Panel>
-      <Panel title="Windows host" description={`Resource observation ${date(tech.resources_observed_at)} · ${text(tech.freshness, 'Unknown')}`}>
-        <div className="dashboard-money">
-          <div><span>CPU</span><strong>{record(tech.host).cpu_percent === null || record(tech.host).cpu_percent === undefined ? 'Not measured' : `${number(record(tech.host).cpu_percent).toFixed(1)}%`}</strong></div>
-          <div><span>RAM</span><strong>{record(tech.host).memory_used_bytes === null || record(tech.host).memory_used_bytes === undefined ? 'Not measured' : `${(number(record(tech.host).memory_used_bytes) / 1048576).toFixed(1)} MiB`}</strong></div>
-        </div>
+    {tech && <><MonitoringStatus connected={tech.freshness === 'live'} lastSeen={tech.resources_observed_at} /><Panel title="Services now" description={!containers.length ? 'No container observations' : containers.some(row => row.state === 'unknown') ? `${containers.length} discovered · some states unknown` : `${running} / ${containers.length} running`}><div className="dashboard-service-strip">{containers.map(service => <Link key={String(service.id ?? service.service)} to={`/technical?${new URLSearchParams({ tab: 'health', service: String(service.service), ...(service.container ? { container: String(service.container) } : {}) })}`}><strong>{text(service.service)}</strong>{!!service.container && <small>{text(service.container)}</small>}<Badge value={service.state} tone={service.state === 'running' ? 'positive' : service.state === 'exited' ? 'negative' : undefined} /><small>{text(service.health)}</small></Link>)}</div></Panel><div className="dashboard-grid"><Panel title="API response time" description="Last hour · Backend processing time · p95 estimate"><strong className="dashboard-large-value">{percentile(record(tech.api).p95)}</strong><ApiLatencyChart series={rows(record(tech.api).series)} range={tech.range} intervalSeconds={number(record(tech.api).sampling_interval_seconds) || 60} /></Panel>
+      <Panel title="Windows host" description={tech.freshness === 'live' ? 'Latest host and container readings' : 'Latest available host and container readings'}>
+        <CurrentResources sample={record(tech.host)} observedAt={tech.resources_observed_at} />
         <ResourcePillars containers={rows(tech.containers)} />
       </Panel></div>
-      <Panel title="Page experience" description="p75 estimates · Browser observations in the last hour"><RecordsTable rows={rows(tech.experience)} columns={[{ key: 'app', label: 'App' }, { key: 'metric', label: 'Measurement', render: row => text(row.metric).replace(/_/g, ' ') }, { key: 'p75', label: '75th percentile', render: row => percentile(row.p75) }, { key: 'count', label: 'Samples' }]} /></Panel><details className="dashboard-history-panel"><summary>Service availability history · Last hour</summary><History data={rows(tech.history)} range={tech.range} /></details><p className="admin-observed">Observed {date(tech.observed_at)}</p></>}
+      <Panel title="Page experience" description="p75 estimates · Browser observations in the last hour"><RecordsTable rows={rows(tech.experience)} columns={[{ key: 'app', label: 'App' }, { key: 'metric', label: 'Measurement', render: row => text(row.metric).replace(/_/g, ' ') }, { key: 'p75', label: '75th percentile', render: row => percentile(row.p75) }, { key: 'count', label: 'Samples' }]} /></Panel><details className="dashboard-history-panel"><summary>Service availability history · Last hour</summary><History data={rows(tech.history)} range={tech.range} /></details><p className="admin-observed">History through {date(tech.observed_at)}</p></>}
 
     <div className="dashboard-section-heading"><h2>Kiosks overview</h2><Link to="/kiosks">Manage machines ↗</Link></div><ReadState {...fleet} />
-    {machineData && <><Panel title="Fleet now"><FleetCards machines={rows(machineData.machines)} /></Panel><div className="dashboard-grid"><Panel title="Waiting collections" description="Now"><Link className="dashboard-large-value" to="/orders?waiting_collection=1">{text(waiting.count, '0')} orders</Link><p>{amount(waiting.amount)}</p><p>Nearest deadline: {date(waiting.nearest_deadline)}</p></Panel><Panel title="Collection outcomes" description={`Paid orders requiring pickup · ${date(machineData.start)} – ${date(machineData.end)}`}><Donut title="Collection outcomes" data={[{ label: 'Collected', count: number(collection.collected) }, { label: 'Expired', count: number(collection.expired) }]} /></Panel></div><Panel title="Expiring stock" description="Now · Packs on hand in Kiosks · Cairo dates · Select a total for its Kiosk breakdown"><ExpirySummary stock={rows(machineData.expiring_stock)} /></Panel><details className="dashboard-history-panel"><summary>Machine connection history · Last hour</summary><History data={rows(machineHistory.data?.items)} range={machineHistory.data?.range} /></details></>}
+    {machineData && <><Panel title="Fleet now"><FleetCards machines={rows(machineData.machines)} /></Panel><div className="dashboard-grid"><Panel title="Waiting collections" description="Now"><Link className="dashboard-large-value" to="/orders?waiting_collection=1">{text(waiting.count, '0')} orders</Link><p>{amount(waiting.amount)}</p><p>Nearest deadline: {date(waiting.nearest_deadline)}</p></Panel><Panel title="Collection outcomes" description={`Paid orders requiring pickup · ${date(machineData.start)} – ${date(machineData.end)}`}><Donut title="Collection outcomes" data={[{ label: 'Collected', count: number(collection.collected) }, { label: 'Expired', count: number(collection.expired) }]} /><p>{number(collection.collected_after_reservation)} collected after the stock reservation ended</p><p>{number(collection.late_checks_without_stock)} late pickup checks with no stock</p></Panel></div><Panel title="Expiring stock" description="Now · Packs on hand in Kiosks · Cairo dates · Select a total for its Kiosk breakdown"><ExpirySummary stock={rows(machineData.expiring_stock)} /></Panel></>}
+    <details className="dashboard-history-panel"><summary>Machine connection history · Last hour</summary><ReadState {...machineHistory} />{machineHistory.data && <><p className="admin-muted">Latest sample {date(machineHistory.data.last_sample_at)}</p><History data={rows(machineHistory.data.items)} range={machineHistory.data.range} /></>}</details>
   </>
 }

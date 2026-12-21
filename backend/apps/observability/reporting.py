@@ -84,14 +84,9 @@ def backlog_snapshot():
 
 
 def capture_history():
-    """Called by host ingestion. At most one sample per source per minute."""
+    """Record service evidence from the host agent once per minute."""
     from . import services, worker_state
-    from apps.terminals.models import Terminal
-    from apps.accounts.security.state import get_redis_client
-    from apps.terminals.services.heartbeat import heartbeat_key
-    from apps.terminals.services.maintenance import live_session
-    now = timezone.now()
-    minute = now.replace(second=0, microsecond=0)
+    minute = timezone.now().replace(second=0, microsecond=0)
     if Observation.objects.filter(minute=minute, kind="service").exists():
         return
     worker, backlog = worker_state.snapshot(), backlog_snapshot()
@@ -99,20 +94,47 @@ def capture_history():
         if item["service"] == "order-worker":
             item.update(worker=worker, backlog=backlog)
         Observation.objects.get_or_create(minute=minute, kind="service", target=item["service"], defaults={"payload": item})
+
+
+def capture_machine_history():
+    """The backend observer samples device heartbeats without Docker evidence."""
+    from redis.exceptions import RedisError
+    from apps.accounts.security.state import get_redis_client
+    from apps.orders.models import PickupPass
+    from apps.terminals.models import Terminal
+    from apps.terminals.security.state import session_key
+    from apps.terminals.services.heartbeat import heartbeat_key
+    from apps.terminals.services.maintenance import session_is_live
+
+    now = timezone.now()
+    minute = now.replace(second=0, microsecond=0)
     terminals = list(Terminal.objects.order_by("pk"))
+    if not terminals or Observation.objects.filter(minute=minute, kind="machine").exists():
+        return
+    count = len(terminals)
+    pickups = set(PickupPass.objects.filter(status="SCANNED", expires_at__gt=now)
+                  .values_list("order__terminal_id", flat=True))
     try:
-        heartbeats = get_redis_client().mget([heartbeat_key(terminal.pk) for terminal in terminals]) if terminals else []
+        readings = get_redis_client().mget([heartbeat_key(row.pk) for row in terminals] +
+                                           [session_key(row.pk) for row in terminals])
         heartbeat_available = True
-    except Exception:
-        heartbeats, heartbeat_available = [None] * len(terminals), False
-    for terminal, seen in zip(terminals, heartbeats):
+    except (RedisError, OSError):
+        readings, heartbeat_available = [None] * (count * 2), False
+    samples = []
+    for terminal, seen, session in zip(terminals, readings[:count], readings[count:]):
         if isinstance(seen, bytes):
             seen = seen.decode()
         stamp = parse_datetime(seen) if seen else None
-        state = ("Online" if stamp and (now - stamp).total_seconds() <= 45 else "Last seen" if stamp else "No report yet") if heartbeat_available else "Unknown"
-        payload = {"observed_at": now.isoformat(), "last_seen_at": seen, "state": state, "session_active": live_session(terminal),
+        state = "Unknown" if not heartbeat_available else "No report yet" if not stamp else (
+            "Online" if (now - stamp).total_seconds() <= 45 else "Offline")
+        try:
+            active = terminal.pk in pickups or (session_is_live(terminal, session, now.timestamp()) if heartbeat_available else None)
+        except (ValueError, TypeError, KeyError):
+            active = None
+        payload = {"observed_at": now.isoformat(), "last_seen_at": seen, "state": state, "session_active": active,
                    "maintenance": terminal.maintenance_enabled, "disabled": terminal.is_disabled}
-        Observation.objects.get_or_create(minute=minute, kind="machine", target=terminal.pk, defaults={"payload": payload})
+        samples.append(Observation(minute=minute, kind="machine", target=terminal.pk, payload=payload))
+    Observation.objects.bulk_create(samples, ignore_conflicts=True)
 
 
 def history_data(since, until, service=None, machine=None, kind="service"):
@@ -131,8 +153,9 @@ def history_data(since, until, service=None, machine=None, kind="service"):
         grouped[group] = {"minute": row.minute.isoformat(), "service": row.target, **row.payload,
                           "interval_seconds": step, "gap_before": gap}
         previous[row.target] = row.minute
-    return {"observed_at": until.isoformat(), "range": {"from": since.isoformat(), "to": until.isoformat()},
-            "items": list(grouped.values()), "coverage": coverage(since, until, rows), "sampling_interval_seconds": step}
+    return {"observed_at": until.isoformat(), "last_sample_at": max(previous.values()).isoformat() if previous else None,
+            "range": {"from": since.isoformat(), "to": until.isoformat()}, "items": list(grouped.values()),
+            "coverage": coverage(since, until, rows), "sampling_interval_seconds": step}
 
 
 def usage_data(since, until, app=None, feature=None):

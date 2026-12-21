@@ -7,8 +7,8 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.security.errors import AuthError
-from apps.carts.security.state import clear_purchased_cart
 from apps.orders.models import Order, Receipt
+from apps.orders.services.cart_cleanup import clear_paid_cart, pending_cart_cleanups
 from apps.orders.services.notification_services import send_order_notice
 from apps.orders.services.order_services import expire_orders
 from apps.orders.services.receipt_services import deliver_receipt
@@ -60,7 +60,11 @@ def run_cycle():
     from apps.prescriptions.customer_services import cancel_invalid_paid_orders
     cancel_invalid_paid_orders()
     now = timezone.now()
-    stats = {name: 0 for name in ("support_actions", "reconciled", "fulfilled", "expired", "refund_requested", "refunded", "receipts", "notices", "cart_cleanups", "errors")}
+    from apps.orders.services.collection_services import release_due_collection_stock
+    from apps.orders.services.collection_reminders import due_approvals, due_reminders, send_approval, send_reminder
+    from apps.orders.services.reservation_requests import due_requests, reconcile_request
+    stats = {name: 0 for name in ("support_actions", "reconciled", "fulfilled", "expired", "refund_requested",
+                                  "refunded", "receipts", "notices", "reservation_requests", "cart_cleanups", "errors")}
     check_stop()
     stats["support_actions"] = run_pending_actions(limit=20)
     progress(counts=stats)
@@ -69,14 +73,14 @@ def run_cycle():
         Q(lease_until__isnull=True) | Q(lease_until__lte=now))
     for pk in list(due.filter(operation="CAPTURE").values_list("pk", flat=True)[:100]):
         _run(lambda pk=pk: reconcile(pk), stats, "reconciled")
-    for order in Order.objects.filter(paid_at__isnull=False, cart_cleanup_completed_at__isnull=True).exclude(
-            status="CANCELLED").order_by("paid_at", "pk")[:100]:
-        _run(lambda order=order: _clear_paid_cart(order), stats, "cart_cleanups")
+    for order_id in pending_cart_cleanups().order_by("paid_at", "pk").values_list("pk", flat=True)[:100]:
+        _run(lambda order_id=order_id: clear_paid_cart(order_id), stats, "cart_cleanups")
     # A process may stop after verified payment commit but before simulated dispense.
     for pk in list(Order.objects.filter(collection_required=False, status="PENDING", paid_at__isnull=False).values_list("pk", flat=True)[:100]):
         _run(lambda pk=pk: fulfil_paid_terminal(pk), stats, "fulfilled")
     check_stop()
     try:
+        release_due_collection_stock(now)
         stats["expired"] = len(expire_orders(now=now))
     except Exception:
         stats["errors"] += 1
@@ -86,28 +90,26 @@ def run_cycle():
         _run(lambda order=order: request_refund(order), stats, "refund_requested")
     for pk in list(due.filter(operation="REFUND").values_list("pk", flat=True)[:100]):
         _run(lambda pk=pk: process_refund(pk), stats, "refunded")
-    for pk in list(Receipt.objects.filter(email_sent_at__isnull=True).filter(
+    for pk in list(Receipt.objects.filter(email_sent_at__isnull=True).exclude(order__email_receipt_to="").filter(
             Q(next_email_at__isnull=True) | Q(next_email_at__lte=now)).values_list("pk", flat=True)[:100]):
         _run(lambda pk=pk: deliver_receipt(pk), stats, "receipts")
     expiry_notices = Order.objects.filter(status="CANCELLED", cancellation_reason="COLLECTION_EXPIRED",
-        paid_at__isnull=False, expiry_email_sent_at__isnull=True).filter(
+        paid_at__isnull=False, expiry_email_sent_at__isnull=True).exclude(email_receipt_to="").filter(
         Q(expiry_email_next_attempt_at__isnull=True) | Q(expiry_email_next_attempt_at__lte=now)).filter(
         Q(expiry_email_lease_until__isnull=True) | Q(expiry_email_lease_until__lte=now))
     for pk in list(expiry_notices.values_list("pk", flat=True)[:100]):
         _run(lambda pk=pk: send_order_notice(pk, "expiry"), stats, "notices")
-    refund_notices = Order.objects.filter(status="CANCELLED", total_paid__gt=0, total_refunded=F("total_paid"),
-        refund_email_sent_at__isnull=True).filter(
+    refund_notices = Order.objects.filter(status="CANCELLED", total_refunded__gt=0, payments__operation="REFUND",
+        payments__status="SUCCEEDED", refund_email_sent_at__isnull=True).exclude(email_receipt_to="").filter(
         Q(refund_email_next_attempt_at__isnull=True) | Q(refund_email_next_attempt_at__lte=now)).filter(
         Q(refund_email_lease_until__isnull=True) | Q(refund_email_lease_until__lte=now))
     for pk in list(refund_notices.values_list("pk", flat=True)[:100]):
         _run(lambda pk=pk: send_order_notice(pk, "refund"), stats, "notices")
+    for pk in list(due_reminders(now).values_list("pk", flat=True)[:100]):
+        _run(lambda pk=pk: send_reminder(pk), stats, "notices")
+    for pk in list(due_approvals(now).values_list("pk", flat=True)[:100]):
+        _run(lambda pk=pk: send_approval(pk), stats, "notices")
+    for pk in list(due_requests(now).values_list("pk", flat=True)[:100]):
+        _run(lambda pk=pk: reconcile_request(pk), stats, "reservation_requests")
     progress(counts=stats, completed=True, state="idle")
     return stats
-
-
-def _clear_paid_cart(order):
-    # CAS protects later browser changes/new visitors; no TTL is extended. A
-    # crash between Redis and this marker only repeats that same harmless CAS.
-    preserved = clear_purchased_cart(order) is False
-    Order.objects.filter(pk=order.pk, cart_cleanup_completed_at__isnull=True).update(
-        cart_cleanup_completed_at=timezone.now(), cart_preserved=preserved)

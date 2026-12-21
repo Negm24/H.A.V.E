@@ -36,13 +36,19 @@ def live_session(terminal, *, include_pickup=True):
             if active_pickup(terminal):
                 return True
         raw = get_redis_client().get(session_key(terminal.pk))
-        if not raw:
-            return False
-        state = json.loads(raw)
-        if state.get("credential_hash") != terminal.device_credential_hash:
-            return False
-        now = time.time()
-        return (now - state["started_at"] < settings.TERMINAL_MAX_SECONDS
-                and now - state["last_activity_at"] < settings.TERMINAL_IDLE_SECONDS)
+        return session_is_live(terminal, raw, time.time())
     except Exception:
         return None
+
+
+def session_is_live(terminal, raw, now):
+    if not raw:
+        return False
+    state = json.loads(raw)
+    if state.get("credential_hash") != terminal.device_credential_hash:
+        return False
+    if state.get("payment_deadline"):
+        return now < min(state["payment_deadline"], state["payment_limit"],
+                         state.get("payment_answer_by", state["payment_limit"]))
+    return (now - state["started_at"] < settings.TERMINAL_MAX_SECONDS
+            and now - state["last_activity_at"] < settings.TERMINAL_IDLE_SECONDS)

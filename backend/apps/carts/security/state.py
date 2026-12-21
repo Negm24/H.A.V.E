@@ -23,7 +23,7 @@ if ARGV[10] ~= 'hub' then
     local raw = redis.call('GET', KEYS[1])
     if not raw then return {'invalid'} end
     session = cjson.decode(raw)
-    if now-session.started_at >= tonumber(ARGV[5]) or now-session.last_activity_at >= tonumber(ARGV[6]) then
+    if (session.payment_deadline and now >= math.min(session.payment_deadline, session.payment_limit, session.payment_answer_by or session.payment_limit)) or (not session.payment_deadline and (now-session.started_at >= tonumber(ARGV[5]) or now-session.last_activity_at >= tonumber(ARGV[6]))) then
         redis.call('DEL', KEYS[1]); return {'invalid'}
     end
     if session.token_hash ~= ARGV[7] or session.credential_hash ~= ARGV[8] then return {'invalid'} end

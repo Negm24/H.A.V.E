@@ -1,5 +1,35 @@
 # H.A.V.E Hub requirements
 
+Hub checkout, order history, and saved payment methods use the configured
+Kashier sandbox without a test-mode banner. Card entry takes place on Kashier.
+Payment methods shows the provider’s cardholder name, last four digits and expiry.
+The signed-in customer can confirm removal of a saved card. The backend matches
+the card ID against the customer’s current Kashier list and deletes the selected
+token. If confirmation is unavailable, Hub asks the customer to reload the list.
+
+My Profile groups the account header, Order history and Payment methods,
+read-only personal details with Refresh, and Security, Settings, and Privacy
+& data accordions. Change PIN, device View, appearance, preferred kiosk, and
+collection reminder controls are disabled mockups. Privacy & data is empty.
+All accordions start closed. Their height animates as they open and close,
+moving the sections below smoothly. Reduced motion uses immediate expansion.
+Phone and email labels show icons based on their respective verification
+timestamps from the customer profile API.
+The profile omits kiosk sign-in, language settings and receipt preferences.
+The shared header offers language switching and sign-out on My Profile.
+The header's Account ID pill displays the ID and a copy icon. Pressing the pill
+copies the signed-in customer's ID and briefly changes the icon to a checkmark.
+The decorative particles gather around a cursor or touch point within the profile
+header. The watermark reacts to pointer movement and scrolling anywhere on
+My Profile, then settles back at the vertical center. Reduced motion uses a
+still background, and the animation pauses outside the viewport or in a hidden tab.
+
+Whole-app maintenance is controlled in Admin. Existing checkouts can reach their
+verified result within their payment deadline. A short confirmation window lets the
+customer read the result. New checkouts pause, and the gateway continues routing
+Kashier returns and webhooks. If a read fails with an order already visible, Hub
+shows the shared cracked-logo dialog and retries that read independently.
+
 Updated: 2026-11-10 (profile icon). Dashboard My profile uses a decorative person
 SVG instead of a target glyph. Keep its localized visible label and the existing
 portrait unpaid-warning replacement, colors, counts, layout and actions.
@@ -60,7 +90,7 @@ and live backend contract take precedence over obsolete prototype descriptions.
 
 # H.A.V.E — Requirements Specification
 
-**Prescription purchase and pickup agreement — 2026-11-15:** Hub customers explicitly claim prescriptions using the exact verified phone, including prescriptions issued before registration. Current/previous records retain signed instructions and expose purchase balances. Customers select or exclude medicine lines and choose pack counts before payment. Paid orders have fixed contents and support eligible cancellation/refund before collection. A three-minute, order-and-machine-bound pickup QR is displayed in Hub for any eligible paid collection order. An idle Kiosk reader scans the phone, asks Collect order or Not now, and offers optional normal PIN sign-in afterward. The code grants collection authority only. Existing payment and collection deadlines remain authoritative. See docs/hub-prescriptions-pickup-contract.md.
+**Prescription purchase and pickup agreement — 2026-11-15:** Hub customers explicitly claim prescriptions using the exact verified phone, including prescriptions issued before registration. Current/previous records retain signed instructions and expose purchase balances. Customers select or exclude medicine lines and choose pack counts before payment. Paid orders have fixed contents and support eligible cancellation/refund before collection. The Hub order page puts time left to collect and the pickup action before the assigned kiosk map and purchase summary. Customers generate a three-minute, order-and-machine-bound pickup QR for eligible paid collection orders. An idle Kiosk reader scans the phone, asks Collect order or Not now, and offers optional normal PIN sign-in afterward. The code grants collection authority only. Existing payment and collection deadlines remain authoritative. See docs/hub-prescriptions-pickup-contract.md.
 
 **Advisor v1 agreement — 2026-11-08:** An approved doctor sees the patient physically at a clinic or hospital and uses Advisor to identify them, issue a structured prescription, find/revoke/correct their own issued records, and optionally download a formal A4 clinic-branded PDF. Eligible reviewed academic catalogue Rx and OTC products may be included. Issuance ends this milestone. Customer claiming, Hub/Kiosk prescription purchasing, partial fulfilment and collection follow separately. Advisor is bilingual/RTL. PDFs use bilingual labels, English medicine details, verbatim doctor-authored instructions and one blank signature space at the physical bottom left of the final page. Logo and letterhead details are snapshotted at issuance.
 
@@ -592,7 +622,7 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   atomic, idempotent movements. A different product is blocked until the slot is
   emptied by returning packs to external inventory under their original batches.
   Protect active allocations and conserve batch totals during reconciliation.
-  Inventory provides exactly24 fixed physical positions in six columns and four
+  Inventory provides 25 fixed physical positions in five columns and five
   rows, with front and angled views and actual-capacity fill bars. Reserved packs
   are orange with text counts; product/image editing reuses
   Catalogue. Keyboard and touch can perform the same transfers as drag-and-drop.
@@ -654,7 +684,7 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   previously completed manual checks are recorded as user-verified separately.
 
 Implementation details and interfaces: [Admin contract](docs/admin-implementation-contract.md)
-and [Admin app guide](frontend/CODEX-Increment-5.md).
+and [Admin app guide](../../docs/admin-implementation-contract.md).
 
 ## 8. Hub prescriptions and express pickup
 
@@ -837,3 +867,146 @@ Label per-pack prices and distinguish prescription allowance from selected-Kiosk
 stock. Keyboard-accessible Current/Previous views, readable quantity guidance,
 phone/RTL layouts and reduced-motion transitions preserve all existing claim,
 authorization, checkout and recovery behavior.
+
+
+Update — 15 November 2026: Prescription medicines default to the full available
+supply; choosing a Kiosk limits untouched defaults to its purchasable stock.
+Explicit exclusions and entered quantities survive Kiosk changes; invalid quantities
+require review rather than silently increasing a user choice. Kiosk selection uses
+location cards with full name/address, an OpenStreetMap coordinate preview around
+approximately 400 metres and a separate Google Maps link. Only public location
+coordinates reach map providers; no prescription or account details are sent.
+Cards collapse to the chosen destination with Change Kiosk available. Existing
+payment review, expiry, reservations and uncertain checkout recovery stay intact.
+
+
+Follow-up: Remove the supporting pack/refill disclosure from customer presentation;
+retain the prominent available supply and signed instructions. Kiosk cards check the
+owned prescription against each machine using existing authorized read APIs. Green
+means full remaining quantities available, amber means partial purchasable stock,
+and no purchasable medicines disables selection with a red right border and explicit
+warning. Loading/failed reads do not claim no stock and cannot enable selection.
+Checkout continues to revalidate actual stock and prescription entitlement.
+
+
+When all listed Kiosks are confirmed unable to supply prescription medicines,
+show a dismissible notice once per prescription visit with an OK action. Explain
+that the customer may present the prescription at a nearby standard pharmacy,
+where the pharmacist confirms availability and dispensing requirements. Unknown
+or loading availability does not trigger this notice. Dismissal preserves the
+prescription and current page and does not repeatedly interrupt the same visit.
+
+
+Map cards include a purple, labelled Recenter Kiosk control. It restores the original
+coordinate preview and zoom without changing the chosen machine or prescription
+selection. The hosted OpenStreetMap footer is preserved; a later custom renderer
+could simplify its extra links while retaining required map attribution.
+
+
+## 2026-11-15 — nearest full-supply kiosk and custom maps
+
+Prescription kiosk cards share one authenticated GET coverage snapshot. Stock queries
+are grouped across machines; allowances are aggregated once. The recommendation
+requires the complete remaining current supply under existing purchase rules.
+The 16-second opt-in notification pauses while hovered/focused or the page is hidden.
+Yes requests one device location; No, cancellation and timeout leave manual selection
+available. Coordinates remain in page memory. Straight-line distance is calculated
+on-device; it is not route distance or travel time. Missing evidence never becomes
+a definitive nearest recommendation. Selecting a suggestion rechecks kiosk detail;
+checkout still validates stock. Partial-only and no-stock outcomes stay distinct.
+
+Maps now lazy-load Leaflet with a purple, coordinate-anchored pin, recenter and zoom
+controls, and visible OSM contributor credit. Map tiles receive kiosk coordinates,
+never the customer's location. Native browser cache and origin-only referrers apply.
+Leaflet is a pinned Hub-only dependency; rebuild frontend images on a fresh setup.
+
+
+## 2026-11-15 — paid prescription progress correction
+
+Payment reserves allowance; collection consumes it. Current prescriptions with a paid
+PENDING order display Paid · Awaiting collection and a prominent order/pickup link,
+kiosk/address and collection deadline. Related order summaries are returned on owned
+prescription reads without changing the existing order-ID list. No additional payment
+or collection truth is inferred from prescription status.
+
+Only remaining current-supply allowance enables shopping and stock discovery. If
+every pack is already held in orders, hide the picker, nearest offer, purchase inputs
+and shortage modal. Show held counts as packs in existing orders, rather than zero
+availability suggesting a stock shortage. Partial orders retain their progress card
+and allow shopping only for remaining lines. Existing collection/refill rules remain:
+a fully dispensed prescription with no further allowance is FULFILLED/Previous; a
+permitted refill keeps it Current. Cancellation releases held allowance normally.
+
+
+2026-11-15 — Prescription status styling: Paid and Awaiting collection share one
+rounded badge with separate green and amber/yellow segments in list, detail and
+order progress. Fully dispensed is green; Expired is red. Refresh uses the official
+Lucide refresh-cw SVG asset, with its bundled license, instead of custom geometry.
+
+
+2026-11-15 — Header cart rendering correction: shared Hub/Terminal cart uses the
+official Lucide shopping-cart SVG, centered at 26 px within the existing control.
+Solid themed surfaces transition background-color/border/color only, avoiding the
+previous gradient-to-solid transition. Counts, click actions and cart policies are
+unchanged. Hub refresh renders the official Lucide refresh-cw as inline SVG instead
+of an external image mask. Shared icon sources and license live under shared/ui.
+
+
+2026-11-15 — Bilingual language controls share the existing Advisor vector flags:
+Egypt beside Arabic and USA beside English, retaining visible language labels.
+Hub's target-language toggle and Terminal's initial language choices use the same
+shared component; Advisor appearance and switching behavior are preserved.
+
+
+2026-11-15 — Hub dashboard uses standard Lucide icons for profile (user-round),
+prescriptions (clipboard-list), medicines (pill), insurance (shield-check), and
+kiosk login (scan-qr-code). QR camera placeholder uses the same scanner icon.
+Existing badges, unpaid warnings, destinations and disabled insurance stay intact.
+
+### Branded Hub recovery decision
+
+An unknown Hub page offers a direct return to the Hub entry. A failed order
+read has dedicated recovery when there is no order to show. Payment status
+uncertainty on a payment-return page stays within the existing recovery flow.
+### Sign-in and checkout feedback
+
+Rejected sign-in credentials clear the phone and PIN. Connection failures and
+explicit rate-limit responses preserve entries. Sign-in errors appear in the
+desktop intro or directly above the phone field on mobile.
+
+Checkout directs customers to their editable cart when a line is unavailable.
+An uncertain payment attempt has a separate Order history action.
+
+### Dashboard collection and history pages
+
+The Hub dashboard opens a single ready order directly at its pickup details.
+When multiple orders are ready, it opens the filtered ready list with each
+assigned kiosk. Awaiting payment has a separate shortcut. A failed summary
+can be retried from the dashboard while account and shopping links stay usable.
+
+Order history reads 20 compact summaries per page. Current and Previous
+prescriptions are filtered before paging. Unclaimed references have separate
+pagination. The respective detail pages load medicine and receipt information.
+Each card in Order history and the filtered ready and unpaid lists opens its
+order details from anywhere on the card. Payment and cancellation controls
+remain separate actions, and the order link shows a card-wide focus outline.
+
+## Flexible collection pilot update
+
+The default stock reservation ends after 72 hours, with a 60-day pickup window
+for newly paid eligible orders, subject to prescription validity. Order History
+shows the current deadline. An order can be collected over several kiosk visits.
+Hub shows pickup locations, remaining packs and refunds for uncollected packs.
+Regeneration of a pickup QR is limited to once every ten seconds for that order.
+
+On a paid order with flexible collection, Collection settings shows the stock
+reservation and pickup deadline as two live, directly labelled countdown rings.
+The dialog opens from the settings button, respects reduced motion, and shows
+informational copy about reservation exceptions.
+## Stock reservation requests
+
+For a paid flexible order with packs left to collect, the customer can request
+an extension or ask to reserve available packs again at the original kiosk.
+Only one request can await review. Approval starts a fresh hold within the
+recorded pickup deadline and permits a later request. Refusal ends requests
+for that order. Hub shows the decision and the packs covered by approval.

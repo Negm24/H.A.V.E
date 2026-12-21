@@ -285,6 +285,7 @@ def issue(user, family, values, replacement_id=None):
             "date_of_birth": values["patient_date_of_birth"].isoformat(),
         },
         "header_source": "registered-profile-v1",
+        "brand_version": "capsule-v1",
         "doctor": doctor_snapshot(doctor),
         "clinic": clinic_snapshot(doctor),
         "letterhead": {
@@ -416,6 +417,7 @@ def preview_snapshot(doctor, values):
             "date_of_birth": "1990-01-01",
         },
         "header_source": "registered-profile-v1",
+        "brand_version": "capsule-v1",
         "doctor": doctor_snapshot(doctor),
         "clinic": clinic_snapshot(doctor),
         "letterhead": {

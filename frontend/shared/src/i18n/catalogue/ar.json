@@ -3,6 +3,8 @@
   "search": "بحث",
   "searchPlaceholder": "ابحث عن دواء أو مادة فعالة",
   "clearSearch": "مسح البحث",
+  "hideKeyboard": "إخفاء لوحة المفاتيح",
+  "showKeyboard": "إظهار لوحة المفاتيح",
   "cart": "سلتك",
   "cartCount": "السلة · {{count}}",
   "help": "تحتاج مساعدة في الاختيار؟",

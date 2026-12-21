@@ -19,7 +19,8 @@ it('delegates phone formats to the backend and keeps PINs as four-digit strings'
 })
 
 function keys(value: object, prefix = ''): string[] {
-  return Object.entries(value).flatMap(([key, entry]) => typeof entry === 'object' ? keys(entry, prefix + key + '.') : [prefix + key]).sort()
+  return [...new Set(Object.entries(value).flatMap(([key, entry]) => typeof entry === 'object'
+    ? keys(entry, prefix + key + '.') : [prefix + key.replace(/_(zero|one|two|few|many|other)$/, '')]))].sort()
 }
 it('has matching English and Arabic resource keys in every feature', () => {
   for (const [en, ar] of [[sessionEn, sessionAr], [authEn, authAr], [dashboardEn, dashboardAr], [ordersEn, ordersAr]]) expect(keys(en!)).toEqual(keys(ar!))

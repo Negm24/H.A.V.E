@@ -700,6 +700,22 @@ export interface paths {
         patch: operations["api_v1_owner_kiosks_partial_update"];
         trace?: never;
     };
+    "/api/v1/owner/orders/reservation-requests/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_owner_orders_reservation_requests_retrieve"];
+        put?: never;
+        post: operations["api_v1_owner_orders_reservation_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/owner/orders/{id}/": {
         parameters: {
             query?: never;
@@ -778,6 +794,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["api_v1_owner_stock_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/owner/technical/frontend-maintenance/{app}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["api_v1_owner_technical_frontend_maintenance_partial_update"];
         trace?: never;
     };
     "/api/v1/owner/technical/incidents/{incident_id}/": {
@@ -888,6 +920,22 @@ export interface paths {
         put?: never;
         /** @description Explicit receipt-screen interaction only. Polling does not renew this private result scope. */
         post: operations["api_v1_terminals_orders_result_activity_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/prescriptions/{prescription_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_terminals_prescriptions_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1756,6 +1804,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hub/orders/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_hub_orders_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hub/orders/summary/": {
         parameters: {
             query?: never;
@@ -1836,6 +1900,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hub/orders/{order_id}/reservation-request/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_hub_orders_reservation_request_retrieve"];
+        put?: never;
+        post: operations["api_v1_hub_orders_reservation_request_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hub/orders/{order_id}/resume/": {
         parameters: {
             query?: never;
@@ -1847,6 +1927,22 @@ export interface paths {
         put?: never;
         post: operations["api_v1_hub_orders_resume_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/payments/cards/{card_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["api_v1_hub_payments_cards_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1900,6 +1996,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hub/prescriptions/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_hub_prescriptions_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hub/prescriptions/{prescription_id}/claim/": {
         parameters: {
             query?: never;
@@ -1910,6 +2022,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_hub_prescriptions_claim_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/prescriptions/{prescription_id}/coverage/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["hub_prescription_coverage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2300,6 +2428,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/owner/orders/collection-policy/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_owner_orders_collection_policy_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["api_v1_owner_orders_collection_policy_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/owner/orders/reservation-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner_reservation_requests_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/owner/orders/search/": {
         parameters: {
             query?: never;
@@ -2518,6 +2678,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_owner_stock_search_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/owner/technical/frontend-maintenance/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_owner_technical_frontend_maintenance_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2844,6 +3020,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminals/orders/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_terminals_orders_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminals/orders/pickup/dismiss/": {
         parameters: {
             query?: never;
@@ -2854,6 +3046,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_terminals_orders_pickup_dismiss_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/orders/prescriptions/{prescription_id}/checkout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_terminals_orders_prescriptions_checkout_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2899,7 +3107,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["api_v1_terminals_orders_collect_retrieve"];
         put?: never;
         post: operations["api_v1_terminals_orders_collect_create"];
         delete?: never;
@@ -2968,6 +3176,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["api_v1_terminals_orders_resume_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/prescriptions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["terminal_prescriptions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/prescriptions/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["api_v1_terminals_prescriptions_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/prescriptions/{prescription_id}/claim/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_terminals_prescriptions_claim_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminals/sessions/payment/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["api_v1_terminals_sessions_payment_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3149,6 +3421,16 @@ export interface components {
          * @enum {string}
          */
         AlignmentEnum: "left" | "center" | "right";
+        AlternatePickup: {
+            name: string;
+            address_en: string;
+            address_ar: string;
+            /** Format: decimal */
+            latitude: string;
+            /** Format: decimal */
+            longitude: string;
+            pack_count: number;
+        };
         AnonymousTelemetryBatch: {
             app: components["schemas"]["AppEnum"];
             events: {
@@ -3163,6 +3445,14 @@ export interface components {
          * @enum {string}
          */
         AppEnum: "admin" | "advisor" | "hub" | "kiosk";
+        /**
+         * @description * `AVAILABLE` - AVAILABLE
+         *     * `UNAVAILABLE` - UNAVAILABLE
+         *     * `AT_DEADLINE` - AT_DEADLINE
+         *     * `CLOSED` - CLOSED
+         * @enum {string}
+         */
+        AvailabilityEnum: "AVAILABLE" | "UNAVAILABLE" | "AT_DEADLINE" | "CLOSED";
         AvailabilityOutput: {
             maintenance: boolean;
             is_disabled: boolean;
@@ -3172,6 +3462,8 @@ export interface components {
             unavailable_reason: string | null;
             /** Format: date-time */
             observed_at?: string;
+            continues_during_maintenance?: boolean | null;
+            guest_print_only_checkout?: boolean;
         };
         /**
          * @description * `TERMINAL` - TERMINAL
@@ -3317,6 +3609,40 @@ export interface components {
          * @enum {string}
          */
         CodeEnum: "CART_CHANGED" | "PAYMENT_CHECKING";
+        CollectionAvailability: {
+            pack_count: number;
+            remaining_pack_count: number;
+            remaining_reserved_pack_count?: number;
+            /** Format: date-time */
+            reserved_until: string | null;
+            reservation_kiosk: string;
+            items: components["schemas"]["CollectionQuoteItem"][];
+        };
+        CollectionConfirm: {
+            quote?: string;
+        };
+        CollectionPolicy: {
+            enabled: boolean;
+            reservation_seconds: number;
+            window_seconds: number;
+            revision: number;
+        };
+        CollectionQuote: {
+            pack_count: number;
+            remaining_pack_count: number;
+            remaining_reserved_pack_count?: number;
+            /** Format: date-time */
+            reserved_until: string | null;
+            reservation_kiosk: string;
+            items: components["schemas"]["CollectionQuoteItem"][];
+            quote: string;
+        };
+        CollectionQuoteItem: {
+            line_id: number;
+            name_en: string;
+            name_ar: string;
+            quantity: number;
+        };
         CollectionTerminalOutput: {
             serial_number: string;
             display_name: string;
@@ -3324,6 +3650,10 @@ export interface components {
             address_ar: string;
             status: string;
             is_disabled?: boolean;
+            /** Format: decimal */
+            latitude?: string;
+            /** Format: decimal */
+            longitude?: string;
             occupancy?: components["schemas"]["OccupancyEnum"];
             cart_total_quantity?: number | null;
             cart_available?: boolean;
@@ -3333,6 +3663,13 @@ export interface components {
             display_name: string;
             count: number;
         };
+        /**
+         * @description * `all` - all
+         *     * `some` - some
+         *     * `none` - none
+         * @enum {string}
+         */
+        CoverageEnum: "all" | "some" | "none";
         CsrfToken: {
             readonly csrf_token: string;
         };
@@ -3359,6 +3696,8 @@ export interface components {
             readonly date_of_birth: string;
             /** Format: date-time */
             readonly phone_verified_at: string;
+            /** Format: date-time */
+            readonly email_verified_at: string | null;
         };
         CustomerLogin: {
             phone_number: string;
@@ -3407,6 +3746,7 @@ export interface components {
             patient: components["schemas"]["PrescriptionPatientIdentity"];
             lines: components["schemas"]["CustomerPrescriptionMedicine"][];
             orders: string[];
+            order_summaries: components["schemas"]["PrescriptionOrderSummary"][];
         };
         /**
          * @description * `ACTIVE` - ACTIVE
@@ -3461,12 +3801,6 @@ export interface components {
          */
         DateBasisEnum: "created" | "capture_confirmed" | "refund_confirmed" | "capture_initiated" | "refund_initiated" | "collection_completed" | "collection_expired";
         /**
-         * @description * `approve` - approve
-         *     * `reject` - reject
-         * @enum {string}
-         */
-        DecisionEnum: "approve" | "reject";
-        /**
          * @description What the owner reviews. Never includes the password hash, MFA data or identifier hashes.
          *     A rejected application's personal fields are empty because they were erased.
          */
@@ -3502,13 +3836,19 @@ export interface components {
             readonly last_rejection_reason: string | null;
         };
         DoctorDecision: {
-            decision: components["schemas"]["DecisionEnum"];
+            decision: components["schemas"]["DoctorDecisionDecisionEnum"];
             /**
              * @description Reject only: emailed to the doctor and shown at Advisor sign-in.
              * @default
              */
             reason: string;
         };
+        /**
+         * @description * `approve` - approve
+         *     * `reject` - reject
+         * @enum {string}
+         */
+        DoctorDecisionDecisionEnum: "approve" | "reject";
         DoctorIdentity: {
             readonly id: string;
             readonly account_type: string;
@@ -3601,7 +3941,7 @@ export interface components {
             documents: components["schemas"]["VerificationDocumentOutput"][];
         };
         DosageInput: {
-            mode: components["schemas"]["ModeEnum"];
+            mode: components["schemas"]["DosageInputModeEnum"];
             catalogue_form?: string;
             /** Format: decimal */
             amount?: string;
@@ -3623,6 +3963,13 @@ export interface components {
             max_doses?: number;
             notes?: string;
         };
+        /**
+         * @description * `structured` - structured
+         *     * `custom` - custom
+         *     * `none` - none
+         * @enum {string}
+         */
+        DosageInputModeEnum: "structured" | "custom" | "none";
         /**
          * @description * `days` - days
          *     * `weeks` - weeks
@@ -3720,6 +4067,8 @@ export interface components {
             containers: {
                 [key: string]: unknown;
             }[];
+            /** @default true */
+            container_stats_sampled: boolean;
         };
         HubCategoriesOutput: {
             availability_scope: components["schemas"]["AvailabilityScopeEnum"];
@@ -3733,6 +4082,59 @@ export interface components {
             /** @default false */
             remember_me: boolean;
         };
+        HubOrderHistoryOutput: {
+            results: components["schemas"]["HubOrderHistoryRow"][];
+            next: number | null;
+        };
+        HubOrderHistoryRow: {
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            terminal: components["schemas"]["TerminalOrderHistoryLocation"];
+            status: string;
+            payment_state: components["schemas"]["PaymentStateEnum"];
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            collection_deadline: string | null;
+            /** Format: date-time */
+            collection_reserved_until?: string | null;
+            collection_required: boolean;
+            can_collect: boolean;
+            can_resume: boolean;
+            cancellation_reason: string;
+            payment_status: string | null;
+            refund_status: string | null;
+            /** Format: decimal */
+            customer_payable_amount: string;
+            currency: string;
+            pack_count: number;
+            remaining_pack_count?: number;
+        };
+        HubPrescriptionHistory: {
+            prescriptions: components["schemas"]["HubPrescriptionSummary"][];
+            unclaimed: components["schemas"]["UnclaimedPrescriptionOutput"][];
+            next: number | null;
+        };
+        HubPrescriptionSummary: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            status: components["schemas"]["PrescriptionSummaryStatusEnum"];
+            doctor: components["schemas"]["PrescriptionDoctorIdentity"];
+            clinic: components["schemas"]["PrescriptionClinicIdentity"];
+            awaiting_collection: boolean;
+            order_in_progress: boolean;
+            has_held_packs: boolean;
+        };
         HubProductDetailOutput: {
             availability_scope: components["schemas"]["AvailabilityScopeEnum"];
             /** Format: date-time */
@@ -3744,6 +4146,29 @@ export interface components {
             /** Format: date-time */
             observed_at: string;
             items: components["schemas"]["ProductOutput"][];
+        };
+        HubReservationOffer: {
+            availability: components["schemas"]["AvailabilityEnum"];
+            mode: components["schemas"]["ReservationRequestModeEnum"];
+            offer: string | null;
+            items: components["schemas"]["ReservationPack"][];
+            /** Format: date-time */
+            proposed_until: string | null;
+            /** Format: date-time */
+            reserved_until: string;
+            /** Format: date-time */
+            deadline: string;
+            remaining_packs: number;
+            request_id: number | null;
+            status: (components["schemas"]["ReservationRequestStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            approved_until: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            /** Format: date-time */
+            hold_started_at: string;
+            approved_items: components["schemas"]["ReservationPack"][];
+            alternatives: components["schemas"]["AlternatePickup"][];
         };
         HubSession: {
             access_token: string;
@@ -3786,6 +4211,10 @@ export interface components {
          * @enum {string}
          */
         KindEnum: "graduation" | "id_front" | "id_back" | "passport" | "syndicate" | "practice_license";
+        KioskCoverageOutput: {
+            serial_number: string;
+            coverage: components["schemas"]["CoverageEnum"];
+        };
         /**
          * @description * `en` - en
          *     * `ar` - ar
@@ -3830,6 +4259,22 @@ export interface components {
             /** @default false */
             acknowledge_paid_orders: boolean;
         };
+        MaintenanceOutput: {
+            app: components["schemas"]["AppEnum"];
+            mode: components["schemas"]["MaintenanceOutputModeEnum"];
+            /** Format: date-time */
+            requested_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            active_flows: number | null;
+        };
+        /**
+         * @description * `live` - live
+         *     * `draining` - draining
+         *     * `maintenance` - maintenance
+         * @enum {string}
+         */
+        MaintenanceOutputModeEnum: "live" | "draining" | "maintenance";
         MaintenancePreviewOutput: {
             serial_number: string;
             enabled: boolean;
@@ -3846,13 +4291,6 @@ export interface components {
          * @enum {string}
          */
         MealsEnum: "breakfast" | "lunch" | "dinner";
-        /**
-         * @description * `structured` - structured
-         *     * `custom` - custom
-         *     * `none` - none
-         * @enum {string}
-         */
-        ModeEnum: "structured" | "custom" | "none";
         MovementActionOutput: {
             /** Format: uuid */
             id: string;
@@ -3871,6 +4309,8 @@ export interface components {
          * @enum {string}
          */
         NextStepEnum: "email";
+        /** @enum {unknown} */
+        NullEnum: null;
         /**
          * @description * `FREE` - FREE
          *     * `IN_USE` - IN_USE
@@ -3901,6 +4341,7 @@ export interface components {
             unit_price: string;
             quantity_requested: number;
             quantity_dispensed: number;
+            quantity_refunded?: number;
             /** Format: decimal */
             line_total: string;
             dispense_status: string;
@@ -3941,6 +4382,15 @@ export interface components {
             /** Format: date-time */
             collection_deadline: string | null;
             /** Format: date-time */
+            collection_reserved_until?: string | null;
+            remaining_pack_count?: number;
+            reserved_pack_count?: number;
+            pickup_locations?: components["schemas"]["PickupLocationOutput"][];
+            /** Format: date-time */
+            pickup_regenerate_after?: string;
+            /** Format: decimal */
+            uncollected_amount?: string | null;
+            /** Format: date-time */
             completed_at: string | null;
             cancellation_reason: string;
             items: components["schemas"]["OrderItemOutput"][];
@@ -3952,6 +4402,8 @@ export interface components {
             refund_status: string | null;
         };
         OrderSummaryOutput: {
+            /** Format: uuid */
+            ready_order_id: string | null;
             awaiting_collection_count: number;
             at_terminal_count: number;
             elsewhere_count: number;
@@ -3963,6 +4415,7 @@ export interface components {
             pending_doctors: number;
             review_payments: number;
             pending_receipts: number;
+            pending_reservation_requests: number;
             low_stock: number;
             unavailable_kiosks: number;
             /** Format: date-time */
@@ -4017,6 +4470,39 @@ export interface components {
             new_password: string;
             confirm_password: string;
         };
+        OwnerReservationOffer: {
+            availability: components["schemas"]["AvailabilityEnum"];
+            mode: components["schemas"]["ReservationRequestModeEnum"];
+            offer: string | null;
+            items: components["schemas"]["ReservationPack"][];
+            /** Format: date-time */
+            proposed_until: string | null;
+            /** Format: date-time */
+            reserved_until: string;
+            /** Format: date-time */
+            deadline: string;
+            remaining_packs: number;
+            request_id: number | null;
+            status: (components["schemas"]["ReservationRequestStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            approved_until: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            /** Format: date-time */
+            hold_started_at: string;
+            approved_items: components["schemas"]["ReservationPack"][];
+            /** Format: uuid */
+            order_id: string;
+            order_number: string;
+            customer_name: string;
+            kiosk: string;
+            /** Format: date-time */
+            created_at: string;
+            reason: string;
+            requested_items: components["schemas"]["ReservationPack"][];
+            /** @default false */
+            changed: boolean;
+        };
         OwnerSessionOutput: {
             owner: components["schemas"]["OwnerIdentity"];
             /** Format: date-time */
@@ -4034,6 +4520,12 @@ export interface components {
             collection_deadline: string;
             /** Format: decimal */
             total_paid: string;
+        };
+        PatchedCollectionPolicy: {
+            enabled?: boolean;
+            reservation_seconds?: number;
+            window_seconds?: number;
+            revision?: number;
         };
         PatchedDoctorProfileInput: {
             specialty?: string;
@@ -4060,6 +4552,9 @@ export interface components {
             revision?: number;
             alignment?: components["schemas"]["AlignmentEnum"];
             contact_line?: string;
+        };
+        PatchedMaintenanceInput: {
+            enabled?: boolean;
         };
         PatchedRegistrationDetailsInput: {
             first_name?: string;
@@ -4113,8 +4608,23 @@ export interface components {
          * @enum {string}
          */
         PeriodEnum: "today" | "week" | "month" | "year" | "all";
+        PickupAllocationOutput: {
+            line_id: number;
+            stock_id: number;
+            quantity: number;
+        };
         PickupCodeInput: {
             code: string;
+        };
+        PickupLocationOutput: {
+            /** Format: uuid */
+            id: string;
+            terminal_name: string;
+            terminal_serial: string;
+            /** Format: date-time */
+            confirmed_at: string;
+            pack_count: number;
+            items: components["schemas"]["PickupAllocationOutput"][];
         };
         PickupPassOutput: {
             code: string;
@@ -4122,6 +4632,8 @@ export interface components {
             expires_at: string;
             /** Format: uuid */
             order_id: string;
+            /** Format: date-time */
+            regenerate_after?: string;
         };
         PickupResultOutput: {
             status: string;
@@ -4130,6 +4642,7 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
             phone_number: string | null;
+            collection?: components["schemas"]["CollectionAvailability"];
         };
         Position: {
             slot_id: number;
@@ -4155,6 +4668,21 @@ export interface components {
             last_name: string;
             name_ar?: string;
         };
+        PrescriptionOrderSummary: {
+            at_this_terminal?: boolean;
+            collection_required?: boolean;
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            status: string;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date-time */
+            collection_deadline: string | null;
+            kiosk_name: string;
+            address_en: string;
+            address_ar: string;
+        };
         PrescriptionPatientIdentity: {
             first_name: string;
             last_name: string;
@@ -4165,6 +4693,14 @@ export interface components {
             line_id: number;
             quantity: number;
         };
+        /**
+         * @description * `ACTIVE` - ACTIVE
+         *     * `EXPIRED` - EXPIRED
+         *     * `REVOKED` - REVOKED
+         *     * `FULFILLED` - FULFILLED
+         * @enum {string}
+         */
+        PrescriptionSummaryStatusEnum: "ACTIVE" | "EXPIRED" | "REVOKED" | "FULFILLED";
         PreviewInput: {
             alignment?: components["schemas"]["AlignmentEnum"];
             contact_line?: string;
@@ -4307,6 +4843,62 @@ export interface components {
             lines: components["schemas"]["LineInput"][];
             reason: string;
         };
+        ReservationDecision: {
+            decision: components["schemas"]["ReservationDecisionDecisionEnum"];
+            /** @default  */
+            offer: string;
+        };
+        /**
+         * @description * `accept` - accept
+         *     * `refuse` - refuse
+         * @enum {string}
+         */
+        ReservationDecisionDecisionEnum: "accept" | "refuse";
+        ReservationPack: {
+            line_id: number;
+            name_en: string;
+            name_ar: string;
+            quantity: number;
+        };
+        ReservationQueue: {
+            items: components["schemas"]["ReservationQueueRow"][];
+            total: number;
+            page: number;
+            page_size: number;
+        };
+        ReservationQueueRow: {
+            id: number;
+            /** Format: uuid */
+            order_id: string;
+            order_number: string;
+            customer_name: string;
+            kiosk: string;
+            mode: components["schemas"]["ReservationRequestModeEnum"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /**
+         * @description * `EXTEND` - EXTEND
+         *     * `RESERVE_AGAIN` - RESERVE_AGAIN
+         * @enum {string}
+         */
+        ReservationRequestModeEnum: "EXTEND" | "RESERVE_AGAIN";
+        /**
+         * @description * `PENDING` - Awaiting approval
+         *     * `APPROVED` - Approved
+         *     * `REFUSED` - Refused
+         *     * `UNAVAILABLE` - Stock unavailable
+         *     * `CLOSED` - Collection closed
+         * @enum {string}
+         */
+        ReservationRequestStatusEnum: "PENDING" | "APPROVED" | "REFUSED" | "UNAVAILABLE" | "CLOSED";
+        ReservationSubmission: {
+            /** Format: uuid */
+            submission_id: string;
+            offer: string;
+            /** @default  */
+            reason: string;
+        };
         ResumeCheckoutInput: {
             return_simulator_id?: string;
         };
@@ -4334,10 +4926,12 @@ export interface components {
             reason: string;
         };
         SavedCardOutput: {
+            id: string;
             brand: string;
             last_four: string;
             expiry_month: string;
             expiry_year: string;
+            cardholder_name: string | null;
         };
         SavedCardsOutput: {
             cards: components["schemas"]["SavedCardOutput"][];
@@ -4443,6 +5037,101 @@ export interface components {
             items?: {
                 [key: string]: unknown;
             }[];
+        };
+        TerminalOrderHistoryLocation: {
+            serial_number: string;
+            display_name: string;
+        };
+        TerminalOrderHistoryOutput: {
+            results: components["schemas"]["TerminalOrderHistoryRow"][];
+            next: number | null;
+        };
+        TerminalOrderHistoryRow: {
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            terminal: components["schemas"]["TerminalOrderHistoryLocation"];
+            status: string;
+            payment_state: components["schemas"]["PaymentStateEnum"];
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            collection_deadline: string | null;
+            /** Format: date-time */
+            collection_reserved_until?: string | null;
+            collection_required: boolean;
+            can_collect: boolean;
+            can_resume: boolean;
+            cancellation_reason: string;
+            payment_status: string | null;
+            refund_status: string | null;
+            /** Format: decimal */
+            customer_payable_amount: string;
+            currency: string;
+        };
+        TerminalOrderSummaryOutput: {
+            /** Format: uuid */
+            ready_order_id: string | null;
+            awaiting_collection_count: number;
+            at_terminal_count: number;
+            elsewhere_count: number;
+            collection_terminals: components["schemas"]["CollectionTerminalSummary"][];
+            awaiting_payment_count?: number;
+            attention_count?: number;
+            flexible_collection_count?: number;
+            ready_elsewhere_terminals: components["schemas"]["CollectionTerminalSummary"][];
+        };
+        TerminalPaymentSessionInput: {
+            /** Format: uuid */
+            order_id: string;
+            action: components["schemas"]["TerminalPaymentSessionInputActionEnum"];
+            pin?: string;
+        };
+        /**
+         * @description * `open` - open
+         *     * `warning` - warning
+         *     * `answer` - answer
+         *     * `extend` - extend
+         *     * `exit` - exit
+         * @enum {string}
+         */
+        TerminalPaymentSessionInputActionEnum: "open" | "warning" | "answer" | "extend" | "exit";
+        TerminalPrescriptionHistory: {
+            prescriptions: components["schemas"]["TerminalPrescriptionSummary"][];
+            unclaimed: components["schemas"]["UnclaimedPrescriptionOutput"][];
+            next: number | null;
+        };
+        TerminalPrescriptionList: {
+            prescriptions: components["schemas"]["TerminalPrescriptionSummary"][];
+            unclaimed: components["schemas"]["UnclaimedPrescriptionOutput"][];
+        };
+        TerminalPrescriptionSelection: {
+            return_simulator_id?: string;
+            lines: components["schemas"]["PrescriptionSelectionLine"][];
+            language: components["schemas"]["LanguageEnum"];
+            print_requested: boolean;
+            /** Format: uuid */
+            idempotency_key: string;
+        };
+        TerminalPrescriptionSummary: {
+            /** Format: uuid */
+            id: string;
+            reference: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            status: components["schemas"]["PrescriptionSummaryStatusEnum"];
+            doctor: components["schemas"]["PrescriptionDoctorIdentity"];
+            clinic: components["schemas"]["PrescriptionClinicIdentity"];
+            awaiting_collection: boolean;
+            /** Format: uuid */
+            collection_order_id: string | null;
+            collection_here: boolean;
         };
         TerminalSession: {
             /** Format: uuid */
@@ -6511,6 +7200,54 @@ export interface operations {
             };
         };
     };
+    api_v1_owner_orders_reservation_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerReservationOffer"];
+                };
+            };
+        };
+    };
+    api_v1_owner_orders_reservation_requests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReservationDecision"];
+                "multipart/form-data": components["schemas"]["ReservationDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerReservationOffer"];
+                };
+            };
+        };
+    };
     api_v1_owner_orders_retrieve: {
         parameters: {
             query?: never;
@@ -6758,6 +7495,72 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    api_v1_owner_technical_frontend_maintenance_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMaintenanceInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMaintenanceInput"];
+                "multipart/form-data": components["schemas"]["PatchedMaintenanceInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceOutput"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -7138,6 +7941,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    api_v1_terminals_prescriptions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPrescriptionOutput"];
                 };
             };
         };
@@ -9625,6 +10449,72 @@ export interface operations {
             };
         };
     };
+    api_v1_hub_orders_history_retrieve: {
+        parameters: {
+            query?: {
+                page?: number;
+                /**
+                 * @description * `all` - all
+                 *     * `ready` - ready
+                 *     * `unpaid` - unpaid
+                 */
+                view?: "all" | "ready" | "unpaid";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubOrderHistoryOutput"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     api_v1_hub_orders_summary_retrieve: {
         parameters: {
             query?: never;
@@ -9888,6 +10778,132 @@ export interface operations {
             };
         };
     };
+    api_v1_hub_orders_reservation_request_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubReservationOffer"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    api_v1_hub_orders_reservation_request_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationSubmission"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReservationSubmission"];
+                "multipart/form-data": components["schemas"]["ReservationSubmission"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubReservationOffer"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     api_v1_hub_orders_resume_create: {
         parameters: {
             query?: never;
@@ -9929,6 +10945,73 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    api_v1_hub_payments_cards_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10056,6 +11139,33 @@ export interface operations {
             };
         };
     };
+    api_v1_hub_prescriptions_history_retrieve: {
+        parameters: {
+            query?: {
+                page?: number;
+                /**
+                 * @description * `current` - current
+                 *     * `previous` - previous
+                 *     * `unclaimed` - unclaimed
+                 */
+                view?: "current" | "previous" | "unclaimed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubPrescriptionHistory"];
+                };
+            };
+        };
+    };
     api_v1_hub_prescriptions_claim_create: {
         parameters: {
             query?: never;
@@ -10073,6 +11183,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerPrescriptionOutput"];
+                };
+            };
+        };
+    };
+    hub_prescription_coverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskCoverageOutput"][];
                 };
             };
         };
@@ -11104,6 +12235,71 @@ export interface operations {
             };
         };
     };
+    api_v1_owner_orders_collection_policy_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPolicy"];
+                };
+            };
+        };
+    };
+    api_v1_owner_orders_collection_policy_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCollectionPolicy"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCollectionPolicy"];
+                "multipart/form-data": components["schemas"]["PatchedCollectionPolicy"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionPolicy"];
+                };
+            };
+        };
+    };
+    owner_reservation_requests_list: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationQueue"];
+                };
+            };
+        };
+    };
     api_v1_owner_orders_search_create: {
         parameters: {
             query?: never;
@@ -11691,6 +12887,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerPageOutput"];
+                };
+            };
+        };
+    };
+    api_v1_owner_technical_frontend_maintenance_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceOutput"][];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -12454,6 +13708,73 @@ export interface operations {
             };
         };
     };
+    api_v1_terminals_orders_history_retrieve: {
+        parameters: {
+            query?: {
+                page?: number;
+                /**
+                 * @description * `all` - all
+                 *     * `ready` - ready
+                 *     * `unpaid` - unpaid
+                 *     * `elsewhere` - elsewhere
+                 */
+                view?: "all" | "ready" | "unpaid" | "elsewhere";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalOrderHistoryOutput"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     api_v1_terminals_orders_pickup_dismiss_create: {
         parameters: {
             query?: never;
@@ -12479,6 +13800,33 @@ export interface operations {
             };
         };
     };
+    api_v1_terminals_orders_prescriptions_checkout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalPrescriptionSelection"];
+                "application/x-www-form-urlencoded": components["schemas"]["TerminalPrescriptionSelection"];
+                "multipart/form-data": components["schemas"]["TerminalPrescriptionSelection"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutOutput"];
+                };
+            };
+        };
+    };
     api_v1_terminals_orders_summary_retrieve: {
         parameters: {
             query?: never;
@@ -12493,7 +13841,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderSummaryOutput"];
+                    "application/json": components["schemas"]["TerminalOrderSummaryOutput"];
                 };
             };
             /** @description Invalid input. */
@@ -12597,7 +13945,7 @@ export interface operations {
             };
         };
     };
-    api_v1_terminals_orders_collect_create: {
+    api_v1_terminals_orders_collect_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -12607,6 +13955,72 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionQuote"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    api_v1_terminals_orders_collect_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CollectionConfirm"];
+                "application/x-www-form-urlencoded": components["schemas"]["CollectionConfirm"];
+                "multipart/form-data": components["schemas"]["CollectionConfirm"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -12866,6 +14280,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckoutOutput"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    terminal_prescriptions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPrescriptionList"];
+                };
+            };
+        };
+    };
+    api_v1_terminals_prescriptions_history_retrieve: {
+        parameters: {
+            query?: {
+                page?: number;
+                /**
+                 * @description * `current` - current
+                 *     * `previous` - previous
+                 *     * `unclaimed` - unclaimed
+                 */
+                view?: "current" | "previous" | "unclaimed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPrescriptionHistory"];
+                };
+            };
+        };
+    };
+    api_v1_terminals_prescriptions_claim_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prescription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    api_v1_terminals_sessions_payment_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalPaymentSessionInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["TerminalPaymentSessionInput"];
+                "multipart/form-data": components["schemas"]["TerminalPaymentSessionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSession"];
                 };
             };
             /** @description Invalid input. */

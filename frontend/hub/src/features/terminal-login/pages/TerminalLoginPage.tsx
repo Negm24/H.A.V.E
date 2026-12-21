@@ -1,3 +1,4 @@
+import { ScanQrCodeIcon } from '@have/shared/ui/icons'
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { customerApi, type QrStatus } from "@have/shared/api/customer";
@@ -126,7 +127,7 @@ export function TerminalLoginPage() {
               playsInline
               aria-label={t("scanner")}
             />
-            {!camera.active && <span aria-hidden="true">▦</span>}
+            {!camera.active && <span aria-hidden="true"><ScanQrCodeIcon width="40" height="40"/></span>}
           </div>
           <Button
             variant="primary"

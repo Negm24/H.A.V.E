@@ -1,0 +1,23 @@
+.admin-panel.admin-collection-policy {
+  background: linear-gradient(125deg, #f5f1fc, #fff 75%);
+  border-color: #e0d8f0;
+}
+.admin-policy-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-policy-heading h2, .admin-policy-heading p { margin: 0; }
+.admin-policy-heading p { color: var(--color-text-secondary); margin-top: 4px; }
+.admin-policy-heading .have-button { margin-inline-start: auto; }
+.admin-policy-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: #eae2f8; color: #524482; }
+.admin-policy-status { display: inline-block; margin-block: 14px 4px; padding: 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 650; background: #f7ecd9; color: #704803; }
+.admin-policy-status[data-active=true] { background: #e1f4e9; color: #206141; }
+.admin-policy-timeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); list-style: none; gap: 8px; padding: 0; margin: 10px 0 0; }
+.admin-policy-timeline li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #e0d8f0; border-inline-start: 3px solid #9181d0; border-radius: 10px; background: #fff; }
+.admin-policy-timeline span, .admin-policy-switch small { color: var(--color-text-secondary); }
+.admin-policy-form { display: grid; gap: 14px; }
+.admin-policy-form p { margin: 0; }
+.admin-policy-form .admin-policy-timeline { margin: 0; }
+.admin-policy-switch { display: flex; align-items: start; gap: 10px; padding: 12px; background: #f5f1fc; border-radius: 10px; }
+.admin-policy-switch span { display: grid; gap: 4px; }
+.admin-policy-switch input { margin-top: 3px; accent-color: var(--color-primary); }
+.admin-policy-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.admin-policy-fields label { display: grid; gap: 6px; }
+.admin-policy-fields input { width: 100%; }

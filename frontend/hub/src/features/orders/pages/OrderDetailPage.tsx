@@ -1,5 +1,6 @@
+import { BrandLoading, PageLoadFailure, RefreshFailure, useMaintenanceRedirect } from '@have/shared/brand'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { hubPurchaseApi, isHostedCheckoutUrl } from '@have/shared/api/purchase'
 import { ApiError } from '@have/shared/api'
 import { useTranslation } from '@have/shared/i18n'
@@ -9,6 +10,7 @@ import { useSession } from '../../../app/providers'
 import { useHubCatalogue } from '../../catalogue/hooks/use-catalogue'
 import { useOrder } from '../hooks/use-order'
 import { OrderSummary } from '../components/OrderSummary'
+import { OrderHeading } from '../components/OrderHeading'
 import { PickupCode } from '../components/PickupCode'
 import { useCollectionSummary } from '../hooks/use-collection-summary'
 import { useOrderClock } from '../hooks/use-order-clock'
@@ -17,8 +19,23 @@ import '../styles/orders.css'
 
 export function OrderDetailPage() {
   const { orderId = '' } = useParams(), { t } = useTranslation('hubPurchase'), location = useLocation(), navigate = useNavigate()
-  const { order, loading, error: readError, setOrder, refresh } = useOrder(orderId), { session, customer } = useSession(), catalogue = useHubCatalogue()
-  const { refresh: refreshSummary } = useCollectionSummary(), now = useOrderClock(!!order && unfinishedCheckout(order))
+  const draining = useOutletContext() === 'draining'
+  const { order, loading, problem, setOrder, refresh, closed } = useOrder(orderId, draining), { session, customer } = useSession(), catalogue = useHubCatalogue()
+  useMaintenanceRedirect('hub', closed)
+  const { refresh: refreshSummary } = useCollectionSummary()
+  const collectionDeadline = order?.paid_at && order.status === 'PENDING' && requiresCollection(order)
+    ? Date.parse(order.collection_deadline ?? '') : NaN
+  const hasCollectionDeadline = Number.isFinite(collectionDeadline)
+  const now = useOrderClock(!!order && (unfinishedCheckout(order) || hasCollectionDeadline))
+  const collectionEnded = hasCollectionDeadline && collectionDeadline <= now
+  const expiryRefresh = useRef('')
+  useEffect(() => {
+    if (!collectionEnded) return
+    const expiry = `${customer?.id}/${orderId}/${collectionDeadline}`
+    if (expiryRefresh.current === expiry) return
+    expiryRefresh.current = expiry
+    refresh()
+  }, [collectionEnded, collectionDeadline, customer?.id, orderId, refresh])
   const [action, setAction] = useState<'cancel' | 'reorder' | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [orderId, customer?.id])
@@ -63,26 +80,32 @@ export function OrderDetailPage() {
       if (!controller.signal.aborted) { setError(failure instanceof ApiError && failure.status === 409 ? 'resumeConflict' : 'resumeUnconfirmed'); refresh() }
     } finally { if (!controller.signal.aborted) setBusy(false) }
   }
-  return <section className="hub-order-detail"><Link to="/orders">← {t('history')}</Link>
-    {new URLSearchParams(location.search).get('payment') === 'return' && <p role="status" className="hub-muted">{t('returnChecking')}</p>}
+  if (closed) return <BrandLoading>{t('loading')}</BrandLoading>
+  if (!order && problem) return <PageLoadFailure app="hub" kind={problem} />
+  const readError = !!problem
+  const historyView = location.state?.orderHistoryView
+  const fromDashboard = location.state?.fromDashboard === true && !draining
+  const history = historyView === 'ready' || historyView === 'unpaid' ? `/orders?view=${historyView}` : '/orders'
+  return <section className="hub-order-detail"><Link to={fromDashboard ? '/dashboard' : history}>← {t(fromDashboard ? 'home' : 'history')}</Link>
     {location.state?.notice === 'unsafeCheckout' && <Alert>{t('unsafeCheckout')}</Alert>}
-    {readError && <Alert>{t(readError)} <Button onClick={refresh}>{t('refresh')}</Button></Alert>}
-    {loading && !order ? <p role="status">{t('loading')}</p> : order && <>
-      <OrderSummary order={order} />
-      <PickupCode order={order} />
-      {order.status === 'PENDING' && <p className="hub-order-note">{t(order.paid_at ? requiresCollection(order) ? 'readyForCollection' : 'paymentConfirmed' : 'paymentPending')}</p>}
+    {order && <RefreshFailure area="order" failed={readError} pending={loading} retry={refresh} />}
+    {loading && !order ? <BrandLoading>{t('loading')}</BrandLoading> : order && <>
+      <OrderHeading order={order} now={now} collectionDeadline={collectionDeadline} />
+      {hasCollectionDeadline && !collectionEnded && !draining && <PickupCode key={order.id} order={order} now={now} collectionDeadline={collectionDeadline} />}
+      {order.status === 'PENDING' && (!order.paid_at || !requiresCollection(order)) &&
+        <p className="hub-order-note">{t(order.paid_at ? 'paymentConfirmed' : 'paymentPending')}</p>}
       {unfinishedCheckout(order) && <p className="hub-muted">{t('checkoutSnapshot')} {t('resumeInfo')}</p>}
       {!!order.paid_at && order.cart_preserved && <p role="status" className="hub-order-note">{t('cartAfterPayment')}</p>}
       {order.status === 'REVIEW_REQUIRED' && <Alert>{t('reviewRequired')}</Alert>}
-      {order.status === 'CANCELLED' && <p>{t('cancelledNote')}</p>}
+      <OrderSummary order={order} />
       {error && !action && <Alert>{t(error)}</Alert>}
-      <div className="hub-order-actions">{canResumeCheckout(order, now) && <Button variant="primary" disabled={busy || !!readError} onClick={() => void resume()}>{busy ? t('working') : t('continuePayment')}</Button>}{['PENDING', 'REVIEW_REQUIRED'].includes(order.status) && <Button disabled={busy || !!readError} onClick={() => { setError(''); setAction('cancel') }}>{t(unfinishedCheckout(order) ? 'cancelCheckout' : 'cancelOrder')}</Button>}{['COMPLETED', 'CANCELLED'].includes(order.status) && <Button variant="primary" disabled={busy} onClick={reorder}>{t('reorder')}</Button>}<Button disabled={busy} onClick={refresh}>{t('refresh')}</Button></div>
+      <div className="hub-order-actions">{canResumeCheckout(order, now) && <Button variant="primary" pending={busy && !action} disabled={busy || loading || !!readError} onClick={() => void resume()}>{t('continuePayment')}</Button>}{['PENDING', 'REVIEW_REQUIRED'].includes(order.status) && <Button disabled={busy || loading || !!readError} onClick={() => { setError(''); setAction('cancel') }}>{t(unfinishedCheckout(order) ? 'cancelCheckout' : 'cancelOrder')}</Button>}{['COMPLETED', 'CANCELLED'].includes(order.status) && <Button variant="primary" disabled={busy} onClick={reorder}>{t('reorder')}</Button>}<Button disabled={busy} pending={loading} onClick={refresh}>{t('refresh')}</Button></div>
     </>}
     {action && order && <CatalogueModal title={t(action === 'cancel' ? 'cancelOrder' : 'reorder')} close={busy ? undefined : () => setAction(null)}>
-      <p>{t(action === 'cancel' ? unfinishedCheckout(order) ? 'cancelCheckoutConfirm' : 'cancelConfirm' : catalogue.cart?.items.length ? 'replaceCartConfirm' : 'reorderConfirm')}</p>
+      <p>{t(action === 'cancel' ? unfinishedCheckout(order) ? 'cancelCheckoutConfirm' : order.collection_reserved_until ? 'cancelRemaining' : 'cancelConfirm' : catalogue.cart?.items.length ? 'replaceCartConfirm' : 'reorderConfirm')}</p>
       {action === 'reorder' && <p>{t('collectionTerminal')}: <strong>{order.terminal.display_name}</strong></p>}
       {error && <Alert>{t(error)}</Alert>}
-      <div className="hub-order-actions"><Button disabled={busy} onClick={() => setAction(null)}>{t('keep')}</Button><Button variant="primary" disabled={busy || action === 'reorder' && (!catalogue.cart || catalogue.cartError || catalogue.loading)} onClick={() => void act()}>{busy ? t('working') : t('confirm')}</Button></div>
+      <div className="hub-order-actions"><Button disabled={busy} onClick={() => setAction(null)}>{t('keep')}</Button><Button variant="primary" pending={busy} disabled={action === 'reorder' && (!catalogue.cart || catalogue.cartError || catalogue.loading)} onClick={() => void act()}>{t('confirm')}</Button></div>
     </CatalogueModal>}
   </section>
 }

@@ -19,6 +19,12 @@ export function QuantityControl({ quantity, limit, busy = false, onChange }: { q
   const { t } = useTranslation('catalogue')
   const previous = useRef(quantity)
   const [animating, setAnimating] = useState(false)
+  const [pending, setPending] = useState<1 | -1 | null>(null)
+  useEffect(() => { if (!busy) setPending(null) }, [busy])
+  const change = (direction: 1 | -1) => {
+    setPending(direction)
+    onChange(Math.max(0, quantity + direction))
+  }
   useEffect(() => {
     const animate = previous.current === 0 && quantity > 0
     previous.current = quantity
@@ -27,10 +33,10 @@ export function QuantityControl({ quantity, limit, busy = false, onChange }: { q
     return () => clearTimeout(timer)
   }, [quantity])
   return <div className={`quantity-control ${quantity > 0 ? 'has-quantity' : ''} ${animating ? 'is-animating' : ''}`} onClick={event => event.stopPropagation()}>
-    {quantity === 0 ? <Button variant="primary" disabled={busy || limit === 0} onClick={() => onChange(1)}>{t('add')}</Button> : <>
-      <Button aria-label={t('decrease')} disabled={busy} onClick={() => onChange(Math.max(0, quantity - 1))}>−</Button>
+    {quantity === 0 ? <Button variant="primary" pending={busy && pending === 1} disabled={busy || limit === 0} onClick={() => change(1)}>{t('add')}</Button> : <>
+      <Button aria-label={t('decrease')} pending={busy && pending === -1} disabled={busy} onClick={() => change(-1)}>−</Button>
       <output aria-live="polite">{quantity}</output>
-      <Button aria-label={t('increase')} disabled={busy || quantity >= limit} onClick={() => onChange(quantity + 1)}>+</Button>
+      <Button aria-label={t('increase')} pending={busy && pending === 1} disabled={busy || quantity >= limit} onClick={() => change(1)}>+</Button>
     </>}
   </div>
 }
@@ -81,6 +87,8 @@ export function GuidanceModal({ close }: { close: () => void }) {
 
 export function CartContents({ cart, busy = false, onQuantity, onRemove, onContinue, continueDisabled = false, continueLabel, notice }: { cart: CustomerCart; busy?: boolean; onQuantity: (id: number, quantity: number) => void; onRemove: (id: number) => void; onContinue?: () => void; continueDisabled?: boolean; continueLabel?: string; notice?: string }) {
   const { t, i18n } = useTranslation('catalogue')
+  const [removing, setRemoving] = useState<number | null>(null)
+  useEffect(() => { if (!busy) setRemoving(null) }, [busy])
   const name = (product: { name_en: string; name_ar: string }) => i18n.language === 'ar' ? product.name_ar : product.name_en
   return <div className="cart-layout"><div className="cart-items">
     {!cart.items.length && <p className="catalogue-empty">{t('emptyCart')}</p>}
@@ -90,7 +98,7 @@ export function CartContents({ cart, busy = false, onQuantity, onRemove, onConti
         {!!item.issues.length && <p className="catalogue-issue">{t('stockIssue')}</p>}
       </div>
       <div className="cart-line-actions"><QuantityControl quantity={item.quantity} limit={item.product?.quantity_limit ?? 0} busy={busy} onChange={quantity => onQuantity(item.product_id, quantity)} /><strong>{item.line_total} {t('currency')}</strong>
-        <Button disabled={busy} onClick={() => onRemove(item.product_id)}>{t('remove')}</Button>
+        <Button disabled={busy} pending={busy && removing === item.product_id} onClick={() => { setRemoving(item.product_id); onRemove(item.product_id) }}>{t('remove')}</Button>
       </div>
     </article>)}
   </div><aside className="cart-summary"><h3>{t('summary')}</h3><div><span>{t('items', { count: cart.total_quantity })}</span><b>{cart.total_quantity}</b></div>

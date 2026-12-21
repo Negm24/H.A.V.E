@@ -342,7 +342,7 @@ class PaymentTests(TestCase):
             provider.create_session(order, "https://kiosk.example/payment-return")
         body = call.call_args.kwargs["body"]
         self.assertFalse(body["retrieveSavedCard"])
-        self.assertNotIn("reference", body["customer"])
+        self.assertEqual(body["customer"]["reference"], f"HAVE:GUEST:{order.order_number}")
         self.assertNotIn("saveCard", body)
         self.assertFalse(body["manualCapture"])
         self.assertEqual(body["merchantRedirect"], "https://kiosk.example/payment-return")

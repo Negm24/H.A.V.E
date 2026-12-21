@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.catalogue.models import Category, Product, ProductBatch
 from apps.terminals.models import Terminal, TerminalSlot
+from apps.terminals.models.terminal_slot import CABINET_SLOT_COUNT
 from apps.terminals.services.inventory_services import set_stock
 
 
@@ -121,7 +122,7 @@ class Command(BaseCommand):
                 existing_slot = TerminalSlot.objects.filter(terminal=terminal, slot_code=f"EG-{index + 1:03}").first()
                 if existing_slot and not existing_slot.is_operational:
                     continue
-                if not existing_slot and terminal.slots.filter(is_operational=True).count() >= 24:
+                if not existing_slot and terminal.slots.filter(is_operational=True).count() >= CABINET_SLOT_COUNT:
                     continue
                 slot, new = TerminalSlot.objects.get_or_create(terminal=terminal, slot_code=f"EG-{index + 1:03}",
                     defaults={"product": product, "capacity": 40})

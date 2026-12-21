@@ -1,3 +1,4 @@
+import { BrandLoading, PageLoadFailure, RefreshFailure } from '@have/shared/brand'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from '@have/shared/i18n'
@@ -13,6 +14,7 @@ export function PaymentReturnPage() {
   const [query] = useSearchParams(), id = query.get('order_id') ?? '', navigate = useNavigate()
   const { t, i18n } = useTranslation('orders'), { controller } = useSession()
   const [order, setOrder] = useState<PurchaseOrder | null>(null), [error, setError] = useState('')
+  const [readFailed, setReadFailed] = useState(false), [reading, setReading] = useState(false)
   const [continuing, setContinuing] = useState(false)
   const handoffActive = useRef(false)
   const lastTouch = useRef(Date.now()), ending = useRef(false), inFlight = useRef<number | null>(null), generation = useRef(0), privateEnded = useRef(false)
@@ -54,15 +56,19 @@ export function PaymentReturnPage() {
     if (inFlight.current === current || document.hidden || ending.current || privateEnded.current || handoffActive.current) return
     if (!/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(id)) { setError('privateResult'); return }
     inFlight.current = current
+    if (!background) setReading(true)
     try {
       const result = await terminalPurchaseApi.result(id, undefined, background)
       if (current !== generation.current || ending.current) return
-      setOrder(result); setError(''); void i18n.changeLanguage(result.language)
+      setOrder(result); setReadFailed(false); void i18n.changeLanguage(result.language)
     } catch (cause) {
       if (current !== generation.current) return
       if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) { privateEnded.current = true; setOrder(null); setError('privateResult') }
-      else setError('unavailable')
-    } finally { if (inFlight.current === current) inFlight.current = null }
+      else setReadFailed(true)
+    } finally {
+      if (inFlight.current === current) inFlight.current = null
+      if (generation.current === current) setReading(false)
+    }
   }, [id, i18n])
   const continueSession = async () => {
     if (handoffActive.current || ending.current) return
@@ -87,10 +93,12 @@ export function PaymentReturnPage() {
     document.addEventListener('visibilitychange', visible)
     return () => { generation.current++; clearInterval(timer); clearTimeout(privacyTimer.current); clearTimeout(activityTimer.current); activityTimer.current = undefined; activityAbort.current?.abort(); document.removeEventListener('visibilitychange', visible) }
   }, [finish, read, schedulePrivacy])
+  if (readFailed && !order && !reading) return <PageLoadFailure app="kiosk" home={finish} />
   return <KioskFrame title={t('result')} onReset={finish} onInteraction={touch}><div className="terminal-orders">
     <h1>{t('result')}</h1><p>{t('resultNotice')}</p>
     {error && <Alert>{t(error)}</Alert>}
-    <div className="terminal-order-scroll">{order ? <OrderSummary order={order} /> : !error && <p role="status">{t('checking')}</p>}</div>
+    {order && <RefreshFailure area="order" failed={readFailed} pending={reading} retry={() => void read()} />}
+    <div className="terminal-order-scroll">{order ? <OrderSummary order={order} /> : !error && <BrandLoading>{t('checking')}</BrandLoading>}</div>
     <div className="terminal-order-result-actions"><p>{t(order?.status === 'COMPLETED' && order.can_continue_session ? 'sessionChoice' : order?.status === 'COMPLETED' ? 'sessionEnded' : 'privacy')}</p><Button disabled={continuing} onClick={() => void read()}>{t('refresh')}</Button>{order?.status === 'COMPLETED' && order.can_continue_session && <Button variant="primary" disabled={continuing} onClick={() => void continueSession()}>{t('continueSession')}</Button>}<Button disabled={continuing} onClick={finish}>{t('endSession')}</Button></div>
   </div></KioskFrame>
 }

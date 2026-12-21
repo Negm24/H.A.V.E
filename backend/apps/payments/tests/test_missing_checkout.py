@@ -124,10 +124,14 @@ class CheckoutLoopApiTests(TestCase):
         from uuid import uuid4
         version, key = self.add(), str(uuid4())
         with patch.object(provider, "create_session", side_effect=provider.ProviderUnavailable(definitive=True)):
-            self.assertEqual(self.checkout(version, idempotency_key=key).status_code, 503)
+            first = self.checkout(version, idempotency_key=key)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data["order"]["status"], "CANCELLED")
+        self.assertIsNone(first.data["checkout_url"])
         with patch.object(provider, "create_session") as create:
             result = self.checkout(version, idempotency_key=key)
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.data["order"]["status"], "CANCELLED")
+        self.assertEqual(result.data["order"]["id"], first.data["order"]["id"])
         self.assertIsNone(result.data["checkout_url"])
         create.assert_not_called()

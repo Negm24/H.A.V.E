@@ -1,20 +1,23 @@
 """Payment-result authorization survives expiry, never a new visitor."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier, Event
 from unittest.mock import patch
 from uuid import uuid4
 
-from django.db import connection
+from django.db import close_old_connections, connection, connections, transaction
 from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.accounts.security.errors import AuthError
 from apps.accounts.tests.helpers import SessionFixtures
 from apps.catalogue.models import Category, Product, ProductBatch
-from apps.orders.services.order_services import reserve_order
+from apps.orders.services.order_services import mark_paid, reserve_order
 from apps.payments.models import PaymentTransaction
 from apps.payments.security.return_authorization import cookie_name, return_payment
 from apps.payments.services import kashier_services as provider
-from apps.payments.services.payment_services import start_checkout
+from apps.payments.services.payment_services import fulfil_paid_terminal, start_checkout
 from apps.terminals.models import TerminalSlot
 from apps.terminals.security.state import session_key
 from apps.terminals.services.inventory_services import set_stock
@@ -120,3 +123,79 @@ class ReturnScopeLockBoundaryTests(ReturnScopeFixtures, TransactionTestCase):
         self.assertIsNotNone(payment.return_ended_at)
         with self.assertRaises(AuthError):
             return_payment(self.receipt_request(ticket), self.order.pk, self.terminal)
+
+
+@override_settings(**SANDBOX)
+class PaidDispenseAuthorizationTests(ReturnScopeFixtures, TransactionTestCase):
+    def setUp(self):
+        self.setup_return_scope()
+        self.user.phone_verified_at = timezone.now()
+        self.user.save(update_fields=["phone_verified_at"])
+        self.terminal_login(self.guest)
+        guest_order = self.order
+        product = guest_order.items.get().product
+        self.order = reserve_order(terminal=self.terminal, customer=self.user.customer, items={str(product.pk): 1},
+            cart_version="customer-cart", email="customer@example.test", language="en", print_requested=True,
+            channel="TERMINAL", idempotency_key=uuid4().hex, terminal_session_id=self.state()["session_id"])
+        mark_paid(self.order.pk)
+
+    def test_ineligible_customer_gets_paid_collection_fallback(self):
+        User.objects.filter(pk=self.user.pk).update(is_disabled=True)
+        order = fulfil_paid_terminal(self.order.pk)
+        self.assertEqual(order.status, "PENDING")
+        self.assertTrue(order.collection_required)
+        self.assertIsNotNone(order.paid_at)
+        self.assertEqual(order.items.get().quantity_dispensed, 0)
+
+    def test_reset_commit_precedes_concurrent_worker_dispense(self):
+        workers_entered = [Event(), Event()]
+
+        def dispense(entered):
+            close_old_connections()
+            def observe(execute, sql, params, many, context):
+                if 'FOR UPDATE OF "users"' in sql:
+                    entered.set()
+                return execute(sql, params, many, context)
+            try:
+                with connection.execute_wrapper(observe):
+                    return fulfil_paid_terminal(self.order.pk)
+            finally:
+                connections.close_all()
+
+        # PIN recovery takes this lock before it replaces the credential version.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            with transaction.atomic():
+                user = User.objects.select_for_update().get(pk=self.user.pk)
+                customer = user.customer
+                customer.credential_changed_at += timedelta(seconds=1)
+                customer.save(update_fields=["credential_changed_at"])
+                attempts = [pool.submit(dispense, entered) for entered in workers_entered]
+                for entered, attempt in zip(workers_entered, attempts):
+                    self.assertTrue(entered.wait(5), "Worker did not reach the credential lock")
+                    self.assertFalse(attempt.done())
+            for attempt in attempts:
+                order = attempt.result(timeout=5)
+                self.assertEqual(order.status, "PENDING")
+                self.assertTrue(order.collection_required)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.total_paid, self.order.customer_payable_amount)
+        self.assertEqual(self.order.items.get().quantity_dispensed, 0)
+
+    def test_current_session_dispenses_paid_order_once(self):
+        start = Barrier(2)
+
+        def dispense():
+            close_old_connections()
+            try:
+                start.wait(timeout=5)
+                return fulfil_paid_terminal(self.order.pk).status
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = [pool.submit(dispense) for _ in range(2)]
+            for attempt in attempts:
+                self.assertEqual(attempt.result(timeout=10), "COMPLETED")
+        line = self.order.items.get()
+        self.assertEqual(line.quantity_dispensed, 1)
+        self.assertEqual(line.terminal_stock.quantity_on_hand, 9)

@@ -135,6 +135,7 @@ class OverviewOutputSerializer(serializers.Serializer):
     pending_doctors = serializers.IntegerField()
     review_payments = serializers.IntegerField()
     pending_receipts = serializers.IntegerField()
+    pending_reservation_requests = serializers.IntegerField()
     low_stock = serializers.IntegerField()
     unavailable_kiosks = serializers.IntegerField()
     observed_at = serializers.DateTimeField()

@@ -4,7 +4,8 @@ Reservation writers lock Terminal, then Prescription rows in primary-key order.
 Order state transitions serialize on Order before taking those same locks.
 """
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Exists, F, OuterRef, Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from apps.accounts.security.errors import AuthError
 from apps.accounts.security.permissions import eligible_customer
@@ -17,6 +18,13 @@ from .models import Prescription, PrescriptionLine
 def require_customer(user):
     if not eligible_customer(user) or not user.phone_verified_at:
         raise AuthError("Sign in with your verified customer account.", 403)
+
+
+def remaining_allowance(records):
+    open_lines = PrescriptionLine.objects.filter(prescription_id=OuterRef("pk")).annotate(
+        dispensed=Coalesce(Sum("order_items__quantity_dispensed"), 0),
+    ).filter(dispensed__lt=F("quantity") * (1 + F("refills")))
+    return records.annotate(has_allowance=Exists(open_lines))
 
 
 @transaction.atomic
@@ -37,7 +45,7 @@ def line_balance(line):
     rows = line.order_items.all()
     dispensed = rows.aggregate(total=Sum("quantity_dispensed"))["total"] or 0
     held = rows.filter(order__status__in=["PENDING", "DISPENSING", "REVIEW_REQUIRED"]).aggregate(
-        total=Sum("quantity_requested"))["total"] or 0
+        total=Sum(F("quantity_requested") - F("quantity_dispensed")))["total"] or 0
     total_authorized = line.quantity * (1 + line.refills)
     supply = min(dispensed // line.quantity, line.refills + 1)
     remaining = max(0, min(line.quantity - dispensed % line.quantity,
@@ -84,6 +92,15 @@ def customer_data(row, terminal=None):
     now = timezone.now()
     status = "DISPUTED" if row.disputed else "REVOKED" if row.revoked_at else "EXPIRED" if row.expires_at <= now else (
         "FULFILLED" if result and all(not item["total_remaining_packs"] and not item["held_packs"] for item in result) else "ACTIVE")
+    from apps.orders.models import Order
+    linked_orders = Order.objects.filter(items__prescription_line__prescription=row).select_related("terminal").distinct().order_by("-created_at", "-pk")
+    order_summaries = [{"id": str(order.pk), "order_number": order.order_number,
+        "status": order.status, "paid_at": order.paid_at,
+        "collection_deadline": order.collection_deadline,
+        **({"at_this_terminal": order.terminal_id == terminal.pk, "collection_required": order.collection_required} if terminal else {}),
+        "kiosk_name": order.terminal.display_name,
+        "address_en": order.terminal.address_en, "address_ar": order.terminal.address_ar}
+        for order in linked_orders]
     user = row.customer.user
     return {
         "id": str(row.pk), "reference": row.reference, "status": status,
@@ -92,8 +109,8 @@ def customer_data(row, terminal=None):
         "clinic": row.snapshot["clinic"], "lines": result,
         "patient": {"first_name": user.first_name, "last_name": user.last_name,
                     "date_of_birth": row.customer.date_of_birth},
-        "orders": [str(pk) for pk in row.lines.filter(order_items__isnull=False)
-                   .values_list("order_items__order_id", flat=True).distinct()],
+        "orders": [order["id"] for order in order_summaries],
+        "order_summaries": order_summaries,
     }
 
 
@@ -125,10 +142,12 @@ def lock_selection(customer, selection, items):
     return by_product
 
 
-def invalid_order_prescription(order):
+def invalid_order_prescription(order, *, lock=True):
     """Caller holds Order then Terminal. Keep revocation serialized through dispense."""
     ids = order.items.exclude(prescription_line=None).values_list("prescription_line__prescription_id", flat=True)
-    rows = list(Prescription.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+    rows = Prescription.objects.filter(pk__in=ids).order_by("pk")
+    if lock:
+        rows = list(rows.select_for_update())
     return any(row.disputed or row.revoked_at or row.expires_at <= timezone.now()
                or row.customer_id != order.customer_id for row in rows)
 
@@ -141,10 +160,53 @@ def cancel_invalid_paid_orders():
                | Q(items__prescription_line__prescription__expires_at__lte=timezone.now())
                | Q(items__prescription_line__prescription__disputed=True))
     ids = Order.objects.filter(paid_at__isnull=False, status__in=["PENDING", "REVIEW_REQUIRED"],
-        items__prescription_line__isnull=False).filter(invalid).values_list("pk", flat=True).distinct()[:100]
+        items__prescription_line__isnull=False).exclude(
+            status="REVIEW_REQUIRED", collection_reserved_until__isnull=False,
+        ).filter(invalid).values_list("pk", flat=True).distinct()[:100]
     for pk in list(ids):
         with transaction.atomic():
             order = Order.objects.select_for_update().get(pk=pk)
             Terminal.objects.select_for_update().get(pk=order.terminal_id)
-            if order.status in ("PENDING", "REVIEW_REQUIRED") and invalid_order_prescription(order):
+            if (order.status == "PENDING" or order.status == "REVIEW_REQUIRED" and not order.collection_reserved_until
+                    ) and invalid_order_prescription(order):
                 _cancel_locked(order, "PRESCRIPTION_INVALID")
+
+
+def collection_coverage(row):
+    """One fleet snapshot; query count does not grow with the number of machines."""
+    from collections import Counter
+    from apps.terminals.models import Terminal
+    from apps.terminals.services.maintenance import service_action_blocker
+    lines = list(row.lines.select_related("product", "product__category"))
+    from apps.orders.models import OrderProduct
+    # Group held and dispensed allowances once, across every line of this prescription.
+    dispensed, held = Counter(), Counter()
+    for item in OrderProduct.objects.filter(prescription_line__in=lines).values("prescription_line_id").annotate(
+            dispensed=Sum("quantity_dispensed"),
+            held=Sum(F("quantity_requested") - F("quantity_dispensed"),
+                filter=Q(order__status__in=["PENDING", "DISPENSING", "REVIEW_REQUIRED"]))):
+        key = item["prescription_line_id"]
+        dispensed[key] = item["dispensed"] or 0
+        held[key] = item["held"] or 0
+    needed = []
+    for line in lines:
+        remaining = max(0, min(line.quantity - dispensed[line.pk] % line.quantity,
+            line.quantity * (1 + line.refills) - dispensed[line.pk]) - held[line.pk])
+        if remaining:
+            product = line.product
+            cap = product.max_quantity_per_order
+            needed.append((product.pk, remaining, product.is_active and product.category.is_active,
+                           remaining if cap is None else min(remaining, cap)))
+    stock = availability(by_terminal=True, product_ids=[line.product_id for line in lines])
+    active = not (row.disputed or row.revoked_at or row.expires_at <= timezone.now())
+    blocker = service_action_blocker()
+    result = []
+    for terminal in Terminal.objects.order_by("serial_number"):
+        limits = [min(limit, stock.get((terminal.pk, pk), 0)) if eligible else 0
+                  for pk, remaining, eligible, limit in needed]
+        open_for_collection = active and not (terminal.is_disabled or terminal.maintenance_enabled or blocker)
+        state = "none"
+        if open_for_collection and needed:
+            state = "all" if all(limit >= line[1] for limit, line in zip(limits, needed)) else "some" if any(limits) else "none"
+        result.append({"serial_number": terminal.serial_number, "coverage": state})
+    return result

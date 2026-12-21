@@ -95,6 +95,8 @@ class CustomerSignupTests(TestCase):
         self.assertTrue(user.check_password("4826"))
         self.assertIsNotNone(user.phone_verified_at)
         self.assertIsNotNone(user.email_verified_at)
+        self.assertIsNotNone(response.json()["phone_verified_at"])
+        self.assertIsNotNone(response.json()["email_verified_at"])
         self.assertEqual(Customer.objects.count(), 1)
         self.assertFalse(RefreshToken.objects.exists())
         self.assertNotIn("sessionid", response.cookies)

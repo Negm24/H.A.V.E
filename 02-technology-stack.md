@@ -1336,7 +1336,7 @@ replayed. A cooperative worker heartbeat/progress/quiesce protocol stops only
 between durable financial/delivery operations. Docker Desktop retains core recovery.
 
 See [Admin contract](docs/admin-implementation-contract.md),
-[app guide](frontend/CODEX-Increment-5.md) and
+[app guide](docs/admin-implementation-contract.md) and
 [host agent](infrastructure/host-agent/README.md). Full Advisor UI/prescriptions are
 the next independent milestone, not implied by Admin doctor support.
 ## Advisor verification storage — 9 November 2026

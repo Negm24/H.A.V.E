@@ -1,6 +1,8 @@
-import platformLogo from "../../assets/autopharm-logo.png";
+import { BusyButton } from '@have/shared/ui/controls'
+import { BrandLoading, printMark, AutoPharmWordmark } from "@have/shared/brand";
 import { useEffect, useRef, useState } from "react";
 import { DoctorProfile } from "./DoctorProfile";
+import { InfoHelp } from "../../components/InfoHelp";
 import {
   advisorApi,
   type Letterhead as LetterheadData,
@@ -18,6 +20,7 @@ export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
   const { t } = useTranslation("advisor"),
     { authorized } = useAdvisorSession(),
     task = useOperation();
+  const [action, setAction] = useState<'save' | 'preview' | 'upload' | null>(null);
   const [profileDirty, setProfileDirty] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const [data, setData] = useState<LetterheadData | null>(null),
@@ -61,20 +64,21 @@ export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
   return (
     <>
       <p className="advisor-subtitle">{t("letterheadDescription")}</p>
-      <DoctorProfile dirty={setProfileDirty} saved={() => { void task.run(() => authorized(token => advisorApi.read<LetterheadData>(token, "letterhead/"), true), setData); }} />
+      <DoctorProfile dirty={setProfileDirty} saved={() => { setAction(null); void task.run(() => authorized(token => advisorApi.read<LetterheadData>(token, "letterhead/"), true), setData); }} />
       <ErrorNotice message={task.error} />
       {notice && (
         <p className="advisor-success" role="status">
           {notice}
         </p>
       )}
-      {!data && task.busy && <p role="status">{t("loading")}</p>}
+      {!data && task.busy && <BrandLoading>{t("loading")}</BrandLoading>}
       {data && (
         <div className="advisor-letterhead-grid"><a className="advisor-preview-jump" href="#advisor-paper-preview">{t("previewJump")}</a>
           <section className="advisor-panel">
             <form
               onSubmit={(event) => {
                 event.preventDefault();
+                setAction('save');
                 void task.run(
                   () =>
                     authorized((token) =>
@@ -104,13 +108,16 @@ export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
               />
               <p className="advisor-profile-hint">{t("profile.headerHelp")}</p>
               <div className="advisor-actions">
-                <button className="advisor-primary" disabled={task.busy}>
+                <BusyButton className="advisor-primary" disabled={task.busy} pending={task.busy && action === 'save'}>
                   {t("save")}
-                </button>
-                <button
+                </BusyButton>
+                <InfoHelp field="letterheadActions" />
+                <BusyButton
                   type="button"
+                  pending={task.busy && action === 'preview'}
                   disabled={task.busy}
-                  onClick={() =>
+                  onClick={() => {
+                    setAction('preview');
                     void task.run(() =>
                       downloadBlob(
                         authorized((token) =>
@@ -121,11 +128,11 @@ export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
                         ),
                         "clinic-letterhead-preview.pdf",
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   {t("preview")}
-                </button>
+                </BusyButton>
               </div>
             </form>
             <div className="advisor-logo-upload">
@@ -138,6 +145,7 @@ export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
                   const body = new FormData();
                   body.append("revision", String(data.revision));
                   body.append("file", selected);
+                  setAction('upload');
                   void task.run(
                     () =>
                       authorized((token) =>
@@ -164,12 +172,12 @@ export function Letterhead({dirty}: {dirty: (value: boolean) => void}) {
                     required
                   />
                 </label>
-                <button disabled={task.busy}>{t("uploadLogo")}</button>
+                <BusyButton disabled={task.busy} pending={task.busy && action === 'upload'}>{t("uploadLogo")}</BusyButton>
               </form>
             </div>
           </section>
           <aside id="advisor-paper-preview" className="advisor-letterhead-sample" aria-hidden="true">
-            <div className="advisor-platform-brand"><img src={platformLogo} alt="" /></div>
+            <div className="advisor-platform-brand"><img src={printMark} alt="" /><AutoPharmWordmark fontSize={14} /></div>
             <div
               className="advisor-letterhead-sample-header"
             >

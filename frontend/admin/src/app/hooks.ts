@@ -15,11 +15,16 @@ export function useTask() {
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const active = useRef<AbortController | null>(null), mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; active.current?.abort() } }, [])
-  async function run<T>(work: (signal: AbortSignal) => Promise<T>, success?: (data: T) => void) {
+  async function run<T>(work: (signal: AbortSignal) => Promise<T>, success?: (data: T) => void, failed?: (failure: unknown) => void) {
     if (active.current) return
     const controller = new AbortController(); active.current = controller; setBusy(true); setError('')
     try { const result = await work(controller.signal); if (mounted.current && !controller.signal.aborted) { success?.(result); return result } }
-    catch (failure) { if (mounted.current && !controller.signal.aborted) setError(errorText(failure)) }
+    catch (failure) {
+      if (mounted.current && !controller.signal.aborted) {
+        setError(errorText(failure))
+        failed?.(failure)
+      }
+    }
     finally { if (active.current === controller) { active.current = null; if (mounted.current) setBusy(false) } }
   }
   return { busy, error, setError, run }
@@ -46,6 +51,39 @@ export function useRead<T>(load: (signal: AbortSignal) => Promise<T>, key: strin
   }, [key, revision, interval])
   return { data, error, loading, refresh, replace: setData }
 }
+
+export function useLiveMetrics() {
+  const live = useRead(ownerApi.liveMetrics, 'live-metrics', 2500)
+  useEffect(() => {
+    // Queue visibility updates so a slow Open cannot arrive after its Close.
+    let viewer: string | null = null, queued = Promise.resolve()
+    const send = (id: string, action: 'open' | 'renew' | 'close') => {
+      queued = queued.then(() => ownerApi.liveMetricsViewer(id, action)).catch(() => {})
+    }
+    const close = () => {
+      if (viewer) send(viewer, 'close')
+      viewer = null
+    }
+    const visible = () => {
+      if (document.hidden) { close(); return }
+      if (!viewer) { viewer = crypto.randomUUID(); send(viewer, 'open') }
+    }
+    const open = setTimeout(visible, 0)
+    const timer = setInterval(() => { if (viewer && !document.hidden) send(viewer, 'renew') }, 8000)
+    document.addEventListener('visibilitychange', visible)
+    window.addEventListener('pageshow', visible)
+    window.addEventListener('pagehide', close)
+    return () => {
+      clearTimeout(open)
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('pageshow', visible)
+      window.removeEventListener('pagehide', close)
+      close()
+    }
+  }, [])
+  return live
+}
 export function useRecords(resource: string, filters: Record<string, string | number> = {}, initialQuery = '', pageSize = 25) {
   const [page, setPage] = useState(1), [query, setQuery] = useState(initialQuery), [search, setSearch] = useState(initialQuery)
   const key = `${resource}:${page}:${pageSize}:${search}:${JSON.stringify(filters)}`
@@ -56,4 +94,5 @@ export const rowId = (row: Record<string, unknown>) => String(row.id ?? row.seri
 export const text = (value: unknown, fallback = '—'): string => value === null || value === undefined || value === '' ? fallback : String(value)
 export const number = (value: unknown) => typeof value === 'number' ? value : Number(value) || 0
 export const date = (value: unknown) => value ? new Date(String(value)).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' }) : '—'
+export const sampleTime = (value: unknown) => value ? new Date(String(value)).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'medium' }) : '—'
 export const amount = (value: unknown) => `${Number(value ?? 0).toLocaleString('en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EGP`

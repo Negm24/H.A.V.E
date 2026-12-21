@@ -90,6 +90,34 @@ test('host measurements continue while Docker is unavailable', async () => {
   assert.deepEqual(measurement.containers, [])
 })
 
+test('container resource samples do not delay status and are reported once', async () => {
+  const reports = []
+  let finishStats, statsCalls = 0
+  const agent = trustedAgent({
+    docker: async args => {
+      if (args[0] !== 'stats') return dockerOutput(args)
+      statsCalls++
+      return new Promise(resolve => { finishStats = resolve })
+    },
+    request: async (_url, options) => {
+      reports.push(JSON.parse(options.body))
+      return { ok: true, json: async () => ({}) }
+    },
+  })
+  await agent.heartbeat()
+  assert.equal(reports[0].containers[0].state, 'running')
+  assert.equal(reports[0].containers[0].cpu_percent, null)
+  assert.equal(reports[0].container_stats_sampled, false)
+  const sampling = agent.statsInFlight
+  finishStats({ stdout: JSON.stringify({ Name: row.Name, CPUPerc: '12.5%', MemUsage: '10MiB / 100MiB' }) })
+  await sampling
+  await agent.heartbeat()
+  await agent.heartbeat()
+  assert.deepEqual(reports.map(report => report.container_stats_sampled), [false, true, false])
+  assert.deepEqual(reports.map(report => report.containers[0].cpu_percent), [null, 12.5, 12.5])
+  assert.equal(statsCalls, 1)
+})
+
 test('resource heartbeats continue while a cooperative Docker command is still pending', async () => {
   let heartbeats = 0, claims = 0, finish
   const agent = trustedAgent({ persist: async () => {} })
@@ -175,4 +203,90 @@ test('corrupt history never overwrites its evidence or enables new controls', as
   assert.equal(writes, 0)
   assert.equal(commands, 0)
   assert.equal(agent.journalTrusted, false)
+})
+
+class AgentSocketFixture extends EventTarget {
+  constructor(onRequest) { super(); this.onRequest = onRequest }
+  push(message) { this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) })) }
+  send(data) {
+    const request = JSON.parse(data)
+    queueMicrotask(() => this.onRequest(request, body => this.push({ id: request.id, ok: true, body })))
+  }
+  close() { this.dispatchEvent(new Event('close')) }
+}
+
+const settleSocket = () => new Promise(resolve => setImmediate(resolve))
+
+test('a fresh open changes the sampling schedule without polling idle claims', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const samples = [], calls = []
+  const agent = trustedAgent({ persist: async () => {} })
+  agent.heartbeat = async ({ fresh }) => samples.push({ fresh, at: Date.now() })
+  const socket = new AgentSocketFixture(({ op }, reply) => { calls.push(op); reply({ job: null, unresolved: [] }) })
+  const lifecycle = new AbortController()
+  const finished = agent.connect(lifecycle.signal, { createSocket: () => socket, now: Date.now })
+  socket.push({ event: 'ready', interval_ms: 30000 })
+  await settleSocket()
+  t.mock.timers.tick(30_000)
+  await settleSocket()
+  socket.push({ event: 'sampling', interval_ms: 2500, fresh: true })
+  await settleSocket()
+  t.mock.timers.tick(2500)
+  await settleSocket()
+  socket.push({ event: 'sampling', interval_ms: 30000, fresh: false })
+  t.mock.timers.tick(29_999)
+  await settleSocket()
+  assert.deepEqual(samples.map(item => item.at), [0, 30_000, 30_000, 32_500])
+  t.mock.timers.tick(1)
+  await settleSocket()
+  assert.deepEqual(samples.map(item => item.at), [0, 30_000, 30_000, 32_500, 62_500])
+  assert.ok(samples.every(item => item.fresh))
+  assert.deepEqual(calls, ['claim'])
+  lifecycle.abort()
+  await finished
+})
+
+test('a job push bypasses pending sampling and a lost result acknowledgement replays only the result', async () => {
+  let releaseSample, executions = 0, reports = 0, claims = 0, queued = false, reported
+  const agent = trustedAgent({
+    persist: async () => {},
+    docker: async args => { if (args.includes('restart')) executions++; return dockerOutput(args) },
+  })
+  agent.heartbeat = () => new Promise(resolve => { releaseSample = resolve })
+  const replyTo = (socket, drop, { op }, reply) => {
+    if (op === 'claim') {
+      claims++
+      reply({ job: queued ? job : null, unresolved: [] })
+      queued = false
+    }
+    if (op === 'result') {
+      reports++
+      if (drop) { socket.close(); releaseSample() }
+      else { reply({}); reported() }
+    }
+  }
+  const first = new AgentSocketFixture((request, reply) => replyTo(first, true, request, reply))
+  const lifecycle = new AbortController()
+  const disconnected = agent.connect(lifecycle.signal, { createSocket: () => first })
+  first.push({ event: 'ready', interval_ms: 30000 })
+  await settleSocket()
+  assert.equal(claims, 1)
+  queued = true
+  first.push({ event: 'jobs' })
+  await disconnected
+  assert.equal(executions, 1)
+  assert.equal(agent.journal[job.id].reported, false)
+
+  const second = new AgentSocketFixture((request, reply) => replyTo(second, false, request, reply))
+  const recovered = new Promise(resolve => { reported = resolve })
+  const connected = agent.connect(lifecycle.signal, { createSocket: () => second })
+  second.push({ event: 'ready', interval_ms: 30000 })
+  await recovered
+  await settleSocket()
+  assert.equal(executions, 1)
+  assert.equal(reports, 2)
+  assert.equal(agent.journal[job.id].reported, true)
+  lifecycle.abort()
+  releaseSample()
+  await connected
 })

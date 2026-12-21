@@ -39,7 +39,7 @@ def load_plan(*, slot_id, product_id, quantity):
         raise AuthError(f'{slot.slot_code} contains {physical} packs of {slot.product.name_en}. Remove them before adding {product.name_en}.', 409)
     if not product.is_active or not product.category.is_active or _unsafe(slot):
         raise AuthError('This slot or product is unavailable for loading.', 409)
-    if slot.product_id != product_id and StockReservation.objects.filter(status='ACTIVE', order_product__terminal_stock__terminal_slot=slot).exists():
+    if slot.product_id != product_id and StockReservation.objects.filter(status='ACTIVE', stock__terminal_slot=slot).exists():
         raise AuthError('Active allocations prevent changing this slot product.', 409)
     balances = ExternalStock.objects.filter(batch__product_id=product_id, batch__expiry_date__gte=expiry_today(), quantity__gt=0).select_related('batch').order_by('batch__expiry_date', 'batch_id')
     maximum = min(max(0, slot.capacity-physical), sum(row.quantity for row in balances))

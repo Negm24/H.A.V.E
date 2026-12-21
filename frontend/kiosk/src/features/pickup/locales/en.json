@@ -1,4 +1,7 @@
 {
+  "pickupChanged": "We couldn’t finish this pickup. Try again to check the result. If stock has changed, close this screen and scan a new code.",
+  "partialCollected_one": "{{count}} pack remains to collect. Check your order in Hub.",
+  "partialCollected_other": "{{count}} packs remain to collect. Check your order in Hub.",
   "title": "Collect your order",
   "haveOrder": "Already paid in Hub?",
   "scan": "Scan pickup code",
@@ -19,5 +22,8 @@
   "browse": "Continue browsing? Sign in with your PIN.",
   "signIn": "Sign in",
   "finish": "Finish",
-  "signInError": "Could not start sign-in. Please try again."
+  "signInError": "Could not start sign-in. Please try again.",
+  "language": "Pickup language",
+  "packs_one": "{{count}} pack",
+  "packs_other": "{{count}} packs"
 }

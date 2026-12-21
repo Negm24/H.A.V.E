@@ -1,9 +1,16 @@
 {
+  "checkStockHere": "تحقّق مما يمكنك استلامه هنا",
+  "otherPickupOrders": "طلبات أخرى للاستلام",
   "dashboard": "حسابي", "hello": "مرحباً", "signedIn": "تم تسجيل الدخول", "intro": "حسابك جاهز. ستُضاف المزيد من الخدمات في المراحل القادمة.",
   "profile": "ملفي الشخصي", "profileDescription": "اعرض معلومات حسابك.", "prescriptions": "وصفاتي الطبية", "orders": "سجل الطلبات", "browse": "تصفّح الأدوية", "insurance": "تأميني",
   "comingLater": "متاح لاحقاً", "signOut": "تسجيل الخروج", "readOnly": "معلومات حسابك للعرض فقط على هذا الجهاز.",
   "name": "الاسم الكامل", "phone": "رقم الهاتف", "email": "البريد الإلكتروني", "dob": "تاريخ الميلاد", "accountId": "معرّف الحساب", "refreshProfile": "تحديث الملف",
   "collectionReady": "جاهز للاستلام",
   "paymentWaiting": "بانتظار الدفع · {{count}}",
-  "collectHere": "{{count}} جاهز للاستلام من هذا الجهاز", "collectElsewhere": "استلم من الجهاز المحدد للطلب، وليس هذا الجهاز.", "collectionLocations": "أجهزة الاستلام"
+  "collectHere": "{{count}} جاهز للاستلام من هذا الجهاز", "collectElsewhere": "استلم من الجهاز المحدد للطلب، وليس هذا الجهاز.", "collectionLocations": "أجهزة الاستلام",
+  "summaryUnavailable": "تعذر التحقق من طلباتك. يمكنك متابعة التصفح أو عرض حسابك.",
+  "retrySummary": "إعادة التحقق من الطلبات",
+  "collectOrder": "استلام الطلب",
+  "ordersElsewhere": "الاستلام من جهاز آخر",
+  "reviewUnpaid": "مراجعة عمليات الدفع غير المكتملة"
 }

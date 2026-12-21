@@ -9,6 +9,7 @@ from apps.accounts.security.challenges import enforce_limit
 from apps.terminals.security.authentication import TerminalSessionAuthentication
 from apps.terminals.security.permissions import HasTerminalAccess
 from apps.orders.services.pickup_services import issue_pass, pickup
+from apps.orders.api.serializers.order_serializers import CollectionAvailabilitySerializer
 from .hub_views import HubOrderView
 
 
@@ -20,6 +21,7 @@ class PickupPassOutput(serializers.Serializer):
     code = serializers.CharField()
     expires_at = serializers.DateTimeField()
     order_id = serializers.UUIDField()
+    regenerate_after = serializers.DateTimeField(required=False)
 
 
 class PickupResultOutput(serializers.Serializer):
@@ -28,13 +30,14 @@ class PickupResultOutput(serializers.Serializer):
     pack_count = serializers.IntegerField()
     expires_at = serializers.DateTimeField()
     phone_number = serializers.CharField(allow_null=True)
+    collection = CollectionAvailabilitySerializer(required=False)
 
 
 @method_decorator(never_cache, name="dispatch")
 class HubPickupPassView(HubOrderView):
     @extend_schema(tags=["Hub · Orders"], request=None, responses=PickupPassOutput)
     def post(self, request, order_id):
-        enforce_limit("pickup-issue", str(request.user.pk), 30, 300)
+        enforce_limit("pickup-issue", str(request.user.pk), 60, 300)
         return Response(issue_pass(request.user, order_id))
 
 

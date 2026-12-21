@@ -191,7 +191,7 @@ export function History({ data, service, range }: { data: AdminRecord[]; service
           </aside>}
         </section>
       </div>
-    }) : <Empty title="History starts with recorded observations" />}
-    <p className="admin-muted">{date(Number.isFinite(start) ? new Date(start).toISOString() : null)} — {date(Number.isFinite(end) ? new Date(end).toISOString() : null)} · Green: running/connected · Red: observed interruption or unhealthy · Background: no observation</p>
+    }) : <Empty title="No samples in this time window">History appears as new observations arrive.</Empty>}
+    {groups.length > 0 && <p className="admin-muted">{date(Number.isFinite(start) ? new Date(start).toISOString() : null)} — {date(Number.isFinite(end) ? new Date(end).toISOString() : null)} · Green for connected or running · Red for observed interruption · Gaps show missing evidence</p>}
   </div>
 }

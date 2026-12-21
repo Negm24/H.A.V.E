@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import re
 import time
 from datetime import timedelta
 from uuid import UUID
@@ -10,13 +11,17 @@ from django.utils import timezone
 from apps.accounts.security.errors import AuthError
 from apps.accounts.security.state import auth_key, get_redis_client
 
-from .metrics import record_metric, prune_if_due, raise_incident, resolve_incident
+from .metrics import record_resource_sample, prune_if_due, raise_incident, resolve_incident
 from .models import HostState, ServiceActionJob
+from .host_signals import notify
 
 MANAGED = {"hub", "kiosk", "advisor", "order-worker"}
 SERVICES = MANAGED | {"backend", "db", "redis", "admin"}
 ACTIONS = {"start", "stop", "restart"}
-STATES = {"running", "stopped", "exited", "restarting", "starting", "dead", "created", "not_found", "unknown"}
+STATES = {"running", "stopped", "exited", "restarting", "starting", "dead", "created", "paused", "removing", "not_found", "unknown"}
+INVENTORY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
+# A full fifteen-minute live window at 2.5 seconds per reading.
+LIVE_RESOURCE_LIMIT = 360
 
 
 def activity(actor, action, target, outcome, metadata=None, target_type="service"):
@@ -26,27 +31,43 @@ def activity(actor, action, target, outcome, metadata=None, target_type="service
 
 def host_snapshot():
     row = HostState.objects.filter(pk="local").first()
-    fresh = bool(row and (timezone.now() - row.observed_at).total_seconds() < 20)
+    fresh = bool(row and (timezone.now() - row.observed_at).total_seconds() < 45)
     return row, fresh
 
 
-def service_rows():
-    row, fresh = host_snapshot()
-    known = {item["service"]: item for item in (row.payload.get("containers", []) if row else [])}
+def service_rows(*, controls=False, snapshot=None):
+    row, fresh = host_snapshot() if snapshot is None else snapshot
+    inventory = row.payload.get("containers", []) if row else []
+    available = fresh and row.payload.get("inventory_available", True)
+    inventory_observed_at = row.payload.get("inventory_observed_at", row.observed_at.isoformat()) if row else None
+    groups = {}
+    for item in inventory:
+        groups.setdefault(item["service"], []).append(item)
+    names = SERVICES if controls else groups.keys()
     result = []
-    for name in sorted(SERVICES):
-        item = known.get(name, {})
-        state = item.get("state", "unknown") if fresh else "unknown"
-        actions = (["stop", "restart"] if state == "running" else ["start"] if state in ("stopped", "exited", "created") else []) if name in MANAGED else []
-        last_action = ServiceActionJob.objects.filter(service=name).order_by("-created_at").first()
-        result.append({"service": name, "state": state, "health": item.get("health", "unknown") if fresh else "unknown", "observed_at": row.observed_at.isoformat() if row else None, "stale": not fresh, "manageable": name in MANAGED, "allowed_actions": actions, "last_action": job_data(last_action) if last_action else None})
+    for name in sorted(names):
+        found = groups.get(name, [])
+        manageable = name in MANAGED and len(found) <= 1
+        last_action = ServiceActionJob.objects.filter(service=name).order_by("-created_at").first() if controls and name in MANAGED else None
+        items = found if not controls or len(found) == 1 else []
+        for item in items or [{}]:
+            state = item.get("state", "unknown") if available else "unknown"
+            actions = (["stop", "restart"] if state == "running" else ["start"] if state in ("stopped", "exited", "created") else []) if manageable else []
+            container = item.get("container")
+            result.append({"id": container or name, "service": name, "container": container, "state": state,
+                           "health": item.get("health", "unknown") if available else "unknown",
+                           "cpu_percent": item.get("cpu_percent") if available else None,
+                           "memory_bytes": item.get("memory_bytes") if available else None,
+                           "observed_at": inventory_observed_at if item else None,
+                           "stale": not available, "manageable": manageable, "allowed_actions": actions,
+                           "last_action": job_data(last_action) if last_action else None})
     return result
 
 
 def preview(service, action):
     if not isinstance(service, str) or not isinstance(action, str) or service not in SERVICES or action not in ACTIONS:
         raise AuthError("Unsupported service or action.", 400)
-    current = next(item for item in service_rows() if item["service"] == service)
+    current = next(item for item in service_rows(controls=True) if item["service"] == service)
     reason = None
     if service not in MANAGED:
         reason = "This core service is protected."
@@ -106,6 +127,7 @@ def create_job(*, actor, service, action, action_id, preview_revision):
         with transaction.atomic():
             job = ServiceActionJob.objects.create(id=key, actor=actor, service=service, action=action, preview_revision=preview_revision, expires_at=timezone.now() + timedelta(seconds=30))
             activity(actor, "service." + action, service, "QUEUED", {"job_id": str(key)})
+            notify("jobs")
             return job
     except IntegrityError:
         existing = ServiceActionJob.objects.filter(pk=key).first()
@@ -141,6 +163,21 @@ def unresolved_jobs():
     return [job_data(row) for row in ServiceActionJob.objects.filter(status__in=["RUNNING", "UNKNOWN"]).order_by("created_at")[:4]]
 
 
+def agent_claim(data):
+    if not isinstance(data, dict) or set(data) - {"claim_new"} or "claim_new" in data and type(data["claim_new"]) is not bool:
+        raise AuthError("Invalid claim fields.", 400)
+    expire_jobs()
+    unresolved = unresolved_jobs()
+    job = None
+    if data.get("claim_new", True):
+        # A rejected stale candidate must not hide later jobs in this wake-up.
+        for _ in MANAGED:
+            job = claim_job()
+            if job or not ServiceActionJob.objects.filter(status="QUEUED").exists():
+                break
+    return {"job": job, "unresolved": unresolved}
+
+
 def finish_job(job_id, *, status, result_code):
     if not isinstance(status, str) or not isinstance(result_code, str) or status not in {"SUCCEEDED", "FAILED", "UNKNOWN"} or result_code not in {"confirmed", "docker_unavailable", "execution_failed", "outcome_unknown", "target_rejected"}:
         raise AuthError("Invalid action outcome.", 400)
@@ -172,8 +209,12 @@ def _number(value, maximum=1e16, nullable=False):
 
 
 def accept_heartbeat(data):
-    if not isinstance(data, dict) or set(data) != {"host", "containers"}:
+    if not isinstance(data, dict) or set(data) - {"container_stats_sampled", "inventory_available"} != {"host", "containers"}:
         raise AuthError("Invalid host measurement fields.", 400)
+    sampled = data.get("container_stats_sampled", True)
+    available = data.get("inventory_available", True)
+    if type(sampled) is not bool or type(available) is not bool:
+        raise AuthError("Invalid container measurement flag.", 400)
     host = data["host"]
     if not isinstance(host, dict) or set(host) != {"cpu_percent", "memory_percent", "memory_used_bytes", "memory_total_bytes"}:
         raise AuthError("Invalid host measurement fields.", 400)
@@ -181,30 +222,47 @@ def accept_heartbeat(data):
     if safe_host["memory_used_bytes"] > safe_host["memory_total_bytes"]:
         raise AuthError("Invalid host memory measurement.", 400)
     containers = data["containers"]
-    if not isinstance(containers, list) or len(containers) > len(SERVICES):
+    if not isinstance(containers, list) or len(containers) > 256 or not available and containers:
         raise AuthError("Invalid container measurements.", 400)
     safe, seen = [], set()
     for item in containers:
-        if not isinstance(item, dict) or set(item) != {"service", "state", "health", "cpu_percent", "memory_bytes", "memory_limit_bytes"} or any(not isinstance(item[key], str) for key in ("service", "state", "health")) or item["service"] not in SERVICES or item["service"] in seen or item["state"] not in STATES or item["health"] not in {"healthy", "unhealthy", "starting", "unknown"}:
+        if not isinstance(item, dict) or set(item) - {"container"} != {"service", "state", "health", "cpu_percent", "memory_bytes", "memory_limit_bytes"} or any(not isinstance(item[key], str) for key in ("service", "state", "health")) or not INVENTORY_NAME.fullmatch(item["service"]) or item["state"] not in STATES or item["health"] not in {"healthy", "unhealthy", "starting", "unknown"}:
             raise AuthError("Invalid container measurement fields.", 400)
-        seen.add(item["service"])
-        safe.append({"service": item["service"], "state": item["state"], "health": item["health"], "cpu_percent": _number(item["cpu_percent"], 12800, True), "memory_bytes": _number(item["memory_bytes"], nullable=True), "memory_limit_bytes": _number(item["memory_limit_bytes"], nullable=True)})
+        identity = item.get("container", item["service"])
+        if not isinstance(identity, str) or not INVENTORY_NAME.fullmatch(identity) or identity in seen:
+            raise AuthError("Invalid container identity.", 400)
+        seen.add(identity)
+        safe.append({"service": item["service"], "container": item.get("container"), "state": item["state"], "health": item["health"], "cpu_percent": _number(item["cpu_percent"], 12800, True), "memory_bytes": _number(item["memory_bytes"], nullable=True), "memory_limit_bytes": _number(item["memory_limit_bytes"], nullable=True)})
     now = timezone.now()
-    payload = {"timestamp": now.isoformat(), "host": safe_host, "containers": safe}
+    inventory = safe
+    inventory_observed_at = now.isoformat()
+    if not available:
+        previous, _ = host_snapshot()
+        inventory_observed_at = previous.payload.get("inventory_observed_at", previous.observed_at.isoformat()) if previous else None
+        inventory = [{**item, "state": "unknown", "health": "unknown", "cpu_percent": None,
+                      "memory_bytes": None, "memory_limit_bytes": None}
+                     for item in previous.payload.get("containers", [])] if previous else []
+    payload = {"timestamp": now.isoformat(), "host": safe_host, "containers": inventory,
+               "inventory_available": available, "inventory_observed_at": inventory_observed_at,
+               "container_stats_sampled": sampled and available}
     HostState.objects.update_or_create(pk="local", defaults={"observed_at": now, "payload": payload})
     try:
         client = get_redis_client()
         key = auth_key("observability:resources")
-        client.zadd(key, {json.dumps(payload, sort_keys=True): now.timestamp()})
-        client.zremrangebyscore(key, "-inf", (now - timedelta(minutes=15)).timestamp())
-        client.zremrangebyrank(key, 0, -181)
-        client.expire(key, 1000)
+        with client.pipeline() as pipe:
+            pipe.zadd(key, {json.dumps(payload, sort_keys=True): now.timestamp()})
+            pipe.zremrangebyscore(key, "-inf", (now - timedelta(minutes=15)).timestamp())
+            pipe.zremrangebyrank(key, 0, -LIVE_RESOURCE_LIMIT - 1)
+            pipe.expire(key, 1000)
+            pipe.execute()
     except Exception:
         pass
-    for route, values in [("host", safe_host)] + [(item["service"], {"cpu_percent": item["cpu_percent"], "memory_used_bytes": item["memory_bytes"], "memory_total_bytes": item["memory_limit_bytes"]}) for item in safe]:
-        for key, value in values.items():
-            if value is not None:
-                record_metric("resource." + key, "resources", route, value, "percent" if key.endswith("percent") else "bytes")
+    resource_readings = [("host", safe_host)]
+    if sampled:
+        resource_readings.extend((item["service"], {"cpu_percent": item["cpu_percent"],
+            "memory_used_bytes": item["memory_bytes"], "memory_total_bytes": item["memory_limit_bytes"]})
+            for item in safe if len(item["service"]) <= 40 and item["service"] != "host")
+    record_resource_sample(now, resource_readings)
     # Housekeeping is independent of the financial worker.
     prune_if_due()
     from .reporting import capture_history

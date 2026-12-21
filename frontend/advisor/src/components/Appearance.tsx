@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '@have/shared/i18n';
 type Appearance = 'light' | 'dark' | 'system';
+export function preferredAppearance(): Appearance {
+  try {
+    const saved = localStorage.getItem('have:advisor:appearance');
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  } catch { return 'system'; }
+}
+export function resolvedAppearance(choice: Appearance, systemDark: boolean) {
+  return choice === 'system' ? (systemDark ? 'dark' : 'light') : choice;
+}
 export function AppearanceControl() {
   const {t} = useTranslation('advisor');
-  const [choice,setChoice] = useState<Appearance>(() => {
-    try { const saved=localStorage.getItem('have:advisor:appearance'); return saved==='light'||saved==='dark'?saved:'system'; } catch { return 'system'; }
-  });
+  const [choice,setChoice] = useState<Appearance>(preferredAppearance);
   useEffect(() => {
     const media=matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const root = document.documentElement;
-      const next = choice === 'system' ? (media.matches ? 'dark' : 'light') : choice;
+      const next = resolvedAppearance(choice, media.matches);
       const previous = root.dataset.advisorTheme;
       const update = () => {root.dataset.advisorTheme = next;};
       if (previous && previous !== next && document.startViewTransition && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

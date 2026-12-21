@@ -1,5 +1,15 @@
 # H.A.V.E Terminal — kiosk requirements
 
+The checkout review tells customers that H.A.V.E checks the cart before
+opening Kashier’s hosted payment page.
+
+Whole-app maintenance is controlled in Admin. Idle kiosks display the branded
+maintenance page and new visits pause. Live visits, payment windows and authorized
+dispensing can finish within their existing limits. The device-specific
+maintenance state remains available in Admin. A failed refresh keeps the last
+confirmed content visible behind the shared error dialog. Home recovery preserves
+the configured simulator selector.
+
 Updated: 2026-11-10 (profile icon). Dashboard My profile uses the same decorative
 person SVG as Hub instead of a target glyph. Keep its localized visible label,
 fixed frame, payment/collection cues, colors, keyboard and actions.
@@ -852,7 +862,7 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   atomic, idempotent movements. A different product is blocked until the slot is
   emptied by returning packs to external inventory under their original batches.
   Protect active allocations and conserve batch totals during reconciliation.
-  Inventory provides exactly24 fixed physical positions in six columns and four
+  Inventory provides 25 fixed physical positions in five columns and five
   rows, with front and angled views and actual-capacity fill bars. Reserved packs
   are orange with text counts; product/image editing reuses
   Catalogue. Keyboard and touch can perform the same transfers as drag-and-drop.
@@ -914,7 +924,7 @@ scope. Full Advisor screens and prescriptions remain a separate subsequent miles
   previously completed manual checks are recorded as user-verified separately.
 
 Implementation details and interfaces: [Admin contract](docs/admin-implementation-contract.md)
-and [Admin app guide](frontend/CODEX-Increment-5.md).
+and [Admin app guide](../../docs/admin-implementation-contract.md).
 
 ## 8. Hub prescriptions and express pickup
 
@@ -1000,3 +1010,157 @@ own count in an amber warning at the card's bottom-inline-end, mirrored in RTL.
 Hide each indicator when its count is zero. History's combined number-only badge,
 backend/session/payment behaviour and refresh timing are unchanged.
 
+
+
+2026-11-15 — Header cart rendering correction: shared Hub/Terminal cart uses the
+official Lucide shopping-cart SVG, centered at 26 px within the existing control.
+Solid themed surfaces transition background-color/border/color only, avoiding the
+previous gradient-to-solid transition. Counts, click actions and cart policies are
+unchanged. Hub refresh renders the official Lucide refresh-cw as inline SVG instead
+of an external image mask. Shared icon sources and license live under shared/ui.
+
+
+2026-11-15 — Bilingual language controls share the existing Advisor vector flags:
+Egypt beside Arabic and USA beside English, retaining visible language labels.
+Hub's target-language toggle and Terminal's initial language choices use the same
+shared component; Advisor appearance and switching behavior are preserved.
+
+
+## Terminal My prescriptions — 15 November 2026
+
+The signed-in dashboard now opens Current/Previous prescriptions. Guest entry retains
+its two existing choices. Explicit verified-phone claiming is available at the Terminal;
+only references/dates appear before claim. All stock reads bind to the authenticated
+machine. No fleet maps or location recommendation is shown.
+
+The fixed 1024×600 workspace has an independently scrolling medicine list and a
+persistent total/review sidebar. Available packs default included up to stock,
+remaining current-supply allowance and purchase caps. Touch steppers allow exclusions
+and smaller quantities. Instructions and supply balances open on demand.
+Review preserves selections and offers receipt preferences in the review area.
+Paid orders lead to existing order/collection screens; held packs never become a
+stock-shortage claim. Fully dispensed is green; expired/revoked are red; paid/awaiting
+collection share a green/amber segmented badge. Icons use licensed Lucide components.
+
+Terminal-authenticated list/detail/claim endpoints live under
+/api/v1/terminals/prescriptions/. POST
+/api/v1/terminals/orders/prescriptions/{id}/checkout/ uses the existing hosted
+payment return and scoped receipt cookie. It reserves prescription allowances and
+inventory together, leaves the ordinary basket intact, and enforces saved-card
+eligibility. Unknown outcomes retry the same immutable action. Definitive conflicts
+reload current quantities for review. Existing session-bound dispensing and expired-
+session collection fallback apply. No database migration is introduced.
+
+Prescription pages clear the session after 60 seconds without meaningful interaction.
+Polling does not renew this privacy timer. Clinical content and attempts remain in
+memory and late responses are discarded after leaving or resetting.
+
+
+### Paid and held supply presentation — 15 November 2026
+
+When the entire current supply is already held in orders, prescription detail
+uses a read-only full-width layout. Show held medicine quantities and existing
+order/collection actions, with instructions available on demand. Hide purchase
+checkboxes, current catalogue prices, quantity steppers and the zero-value selection
+sidebar. Order details remain the source for the immutable purchased items and prices.
+With a partly ordered supply, only remaining-allowance lines show shopping controls;
+held lines stay readable alongside their order action.
+
+
+## Guest payment-start rejection — 15 November 2026
+
+Kashier TEST rejected guest session creation with HTTP 400 because
+customer.reference was required. Failed order HAVE-20261115-F182EF9CB15C had
+PAYMENT_FAILED, no paid timestamp, no provider session ID and one failed capture
+attempt. Retrying returned that cancelled order; it did not create another payment.
+
+Guest session payloads now include HAVE:GUEST:{order_number}, scoped to the
+individual purchase. Saving cards remains absent and retrieval remains false.
+A fictional sandbox diagnostic reproduced the field rejection before this change;
+the corrected payload was accepted and its unpaid session was closed immediately.
+
+The shared checkout view now returns the known cancelled order on the first
+definitive provider rejection. Terminal shows an English/Arabic explanation that
+payment did not start and the basket is retained, with an explicit return to basket.
+Unknown outcomes retain the existing same-attempt verification/retry behavior.
+
+42 isolated backend payment tests passed, including first-response cancellation,
+idempotent retry and preserved basket. Terminal browser purchase regressions and
+production build are checked separately.
+
+
+## Terminal embedded payment timing — 16 November 2026
+
+Secure Kashier TEST checkout stays in a full-screen iframe with a visible Cancel
+payment action. Ordinary and prescription checkouts and resume share this overlay.
+Opening checkout grants up to five minutes from opening, bounded by the existing
+order/provider expiry. This never creates a new payment attempt.
+
+At 60 seconds remaining, when an extension is available, a modal asks whether more
+time is needed. No ends the Terminal session immediately; silence for 20 seconds
+also ends it. Guests can repeatedly add three minutes without a PIN. Customers
+first answer Yes, then verify their existing Terminal PIN within the original
+remaining minute to add five minutes. The existing login failure limits apply.
+Extensions are server-authorized, bound to the exact order/device/customer/session,
+and capped by the original payment/reservation expiry. Duplicate extension taps
+cannot stack time once the window has been extended. The final payment minute
+shows a deadline notice without offering a further extension.
+
+Payment fields stay mounted under the warning. Browser messages only trigger a
+server check. Verified payment automatically dispenses in the bound live session,
+with dispensing deferred while the warning/PIN window awaits confirmation.
+A late paid guest order with dispensing never started is cancelled and enters the
+existing idempotent refund worker. Uncertain provider/dispense outcomes remain
+subject to reconciliation. Signed-in customers retain their collection fallback.
+The prescription page's short private-screen timer yields to the payment timer.
+
+No account or checkout PIN is created for guests. Payment URLs and PINs are held
+only in page memory. Session reset removes the checkout frame and clinical data.
+
+### Branded Terminal recovery decision
+
+Use the H.A.V.E idle mark on the attract screen and a bilingual recovery screen
+for wrong links, device setup, and maintenance. A missing page keeps the kiosk
+selector when returning to the session home. Status retries never switch machines.
+### Sign-in feedback
+
+Rejected credentials clear both fields and return to the phone step. Explicit
+connection and rate-limit responses keep the entered values. Feedback appears
+beside the keypad and the active action shows the shared loading mark.
+
+## Terminal review follow-up — 18 November 2026
+
+- The signed-in dashboard opens the single ready order at this kiosk directly.
+  With several, it opens the ready-here list. The customer confirms collection
+  on the order screen. Unpaid and other-kiosk orders have separate routes.
+- Terminal orders and prescriptions use paginated summaries scoped to the
+  signed-in customer. Prescription views filter before pagination and unclaimed
+  references have their own view. Line items, clinical directions, and receipts
+  load on the selected detail screen.
+- The phone keypad edits the number in place. The customer chooses **Enter PIN**
+  to proceed. Entering the fourth PIN digit starts sign-in automatically.
+  Recoverable failures retain the input and offer an explicit retry. Idle
+  pickup offers both languages and carries that choice into
+  sign-in. Tapping the search field opens its keyboard and tapping outside closes
+  it. The keyboard button toggles it explicitly. The clear button empties the
+  query while preserving the keyboard state. Closing the keyboard preserves
+  the query and results.
+- A failed catalogue refresh leaves the last confirmed results visible and
+  retries just the read. Cart recovery reads the authoritative cart before
+  allowing another edit. Reconnect during a device check schedules one follow-up
+  without extending the customer session.
+- Automatic dispensing verifies the current customer credential generation and
+  eligibility under the user lock. A paid order whose customer authorization has
+  ended uses the existing collection recovery. Payment extension PIN checks
+  retain account protection and scope source limits to the device.
+- Routine order status checks keep order actions usable. Refresh shows a
+  loading indicator on request and reuses any status check already in progress.
+
+## Flexible collection pilot update
+
+New eligible customer orders can be collected in part or in full at a kiosk
+with valid stock. Show the exact quantities before dispensing. The original
+reservation holds outstanding packs for 72 hours by default. After it ends,
+collection depends on current stock through the collection deadline.
+Paper-only receipts for guests are controlled by the verified provider rollout
+setting, which supersedes FR-64c and FR-99c for enabled guest checkouts.

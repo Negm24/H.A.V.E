@@ -20,5 +20,5 @@ COPY --chown=app:app . .
 USER app
 
 EXPOSE 8000
-# Local development only: apply migrations, then start the reload-enabled server.
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
+# Local deployment. ASGI serves the private host socket alongside Django HTTP.
+CMD ["sh", "-c", "rm -f /tmp/autopharm-backend-responsive && python manage.py migrate --noinput && exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --ws websockets --ws-max-size 131072 --ws-ping-interval 10 --ws-ping-timeout 5"]

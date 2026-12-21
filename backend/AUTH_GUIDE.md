@@ -1329,7 +1329,7 @@ including collection, is paused. Service controls use the separate outbound-only
 host agent and fixed labels; protected core services are not browser-controllable.
 
 See [Admin contract](../docs/admin-implementation-contract.md),
-[app guide](../frontend/CODEX-Increment-5.md) and
+[app guide](../docs/admin-implementation-contract.md) and
 [current evidence](../docs/verification/2026-11-07-admin-readiness.md).
 
 
@@ -1353,3 +1353,83 @@ snapshot data feeds PDF rendering. PDF rendering fetches only the validated
 embedded logo and uses server-installed fonts. Signing, PDF retrieval and lookup
 recheck doctor permission. The current flow never creates customer accounts or
 claims prescriptions from a phone lookup.
+
+
+## Terminal prescriptions — 15 November 2026
+
+Device credentials plus a live verified-customer Terminal token authorize GET
+/terminals/prescriptions/, GET /terminals/prescriptions/{id}/, and POST
+/terminals/prescriptions/{id}/claim/. Guest/device-only requests cannot read clinical
+records. Claim uses the same verified-phone policy as Hub. Lists return compact
+identity/status summaries and unclaimed references, with detail stock scoped to
+the authenticated device. Customer and terminal cannot be selected in the payload.
+
+POST /terminals/orders/prescriptions/{id}/checkout/ accepts line IDs/quantities,
+language, receipt printing preference, idempotency key and optional simulator
+selector. The prescription must be owned and every selected line must belong to it.
+The existing Terminal checkout response, HttpOnly result cookie, saved-card gate,
+reservation locks, payment reconciliation, session-bound dispensing and collection
+fallback apply. No Hub token is accepted through these Terminal entry points.
+
+## Terminal order and prescription history — 18 November 2026
+
+GET `/api/v1/terminals/orders/history/` accepts `view=all|ready|elsewhere|unpaid`
+and `page`. GET `/api/v1/terminals/prescriptions/history/` accepts
+`view=current|previous|unclaimed` and `page`. Pages begin at 1 and return up to
+20 summaries, with a numeric `next` page or null. Both requests require the
+signed-in Terminal session. Claimed rows belong to the signed-in customer.
+The prescription history also requires a verified phone for the customer's
+unclaimed references.
+
+The Terminal order summary returns `ready_order_id` for exactly one eligible
+order at the authenticated device. The ready list uses that same eligibility
+check. Collection still revalidates the order and stock. The existing detail
+routes provide medicine lines, clinical information, and applicable receipts.
+
+Hub has equivalent authenticated reads at `/api/v1/hub/orders/history/` and
+`/api/v1/hub/prescriptions/history/`. Order views are all, ready, and unpaid.
+The ready view spans the customer's assigned kiosks. The Hub order summary
+returns a single ready order ID only when exactly one order qualifies.
+Prescription views are current, previous, and unclaimed. Filtering precedes
+pagination, and unclaimed references are matched to the verified phone.
+
+## Terminal payment session — 16 November 2026
+
+POST /api/v1/terminals/sessions/payment/ accepts order_id, action
+(open/warning/answer/extend/exit), and optional write-only four-digit pin.
+Device credentials and a live Terminal token are required. The server derives the
+customer and verifies the capture's bound session and machine under row locks.
+Existing account PIN verification and failure limits apply only to customer
+extensions. Redis atomically keeps the payment window, provider expiry and
+20-second answer deadline. Reads and polling cannot extend that window.
+
+## Flexible paid collection
+
+Once enabled, new customer orders awaiting pickup record a stock reservation
+deadline and a separate collection deadline. The earlier prescription expiry
+limits both. The worker releases remaining stock at the reservation deadline
+while keeping the prescription allowance held until pickup or cancellation.
+Admin order detail shows each pickup and its stock allocation. The order and
+payment retain their original kiosk. Closure refunds uncollected quantities at
+the original paid prices. Confirmed refunds update the refunded pack balances.
+
+Signed-in Terminal collection uses GET then POST on
+`/api/v1/terminals/orders/{id}/collect/`. POST presents the signed quote from
+GET. The quote is specific to the order, kiosk, session and displayed quantities,
+expires in three minutes, and replays safely for that session. Express pickup
+binds the scanned pass to the scanning kiosk. Regeneration has a ten-second
+per-order cooldown and preserves an existing pass during that window.
+
+Admin reads and saves collection policy at `/api/v1/owner/orders/collection-policy/`
+(GET and PATCH). Writes require the Owner session, CSRF, and the current revision.
+Runtime configuration supplies the initial values until Admin saves a change.
+
+## Saved-card removal
+
+Hub lists saved cards through `GET /api/v1/hub/payments/cards/`. Each row
+contains a customer-scoped opaque ID and optional cardholder name. Send
+`DELETE /api/v1/hub/payments/cards/{card_id}/` with the customer’s bearer
+token after confirmation. The backend fetches that customer’s current cards
+and returns 204 after Kashier confirms deletion. A missing card returns 404.
+If the outcome is uncertain, read the card list again before attempting another
+removal.

@@ -13,6 +13,8 @@ function useCatalogueState() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [catalogueFailed, setCatalogueFailed] = useState(false)
+  const [catalogueLoading, setCatalogueLoading] = useState(false)
   const [cartAvailable, setCartAvailable] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [searchText, setSearchText] = useState('')
@@ -24,16 +26,18 @@ function useCatalogueState() {
   const acceptCart = useCallback((basket: TerminalCart) => { cartRef.current = basket; setCart(basket) }, [])
   const writing = useRef<number | null>(null)
   const positions = useRef(new Map<string, number>())
-  const refresh = useCallback(async (background = false) => {
+  const refresh = useCallback(async (background = false, catalogueOnly = false) => {
     const current = generation.current
     if (reading.current === current || writing.current === current || document.hidden || !['guest', 'customer'].includes(controller.getSnapshot().phase)) return
     reading.current = current
+    setCatalogueLoading(true)
     const beforeWrite = cartWrites.current
     try {
       const [cats, items] = await controller.request((token, signal) => Promise.all([terminalApi.categories(token, signal, background), terminalApi.products(token, signal, background)]))
       if (current !== generation.current) return
       if (!Array.isArray(cats) || !Array.isArray(items)) throw new Error('Invalid catalogue response')
-      setCategories(cats); setProducts(items); setReady(true)
+      setCategories(cats); setProducts(items); setReady(true); setCatalogueFailed(false); setCatalogueLoading(false)
+      if (catalogueOnly) return
       try {
         const basket = await controller.request((token, signal) => terminalApi.cart(token, signal, background))
         if (current !== generation.current || beforeWrite !== cartWrites.current) return
@@ -41,24 +45,28 @@ function useCatalogueState() {
       } catch (error) {
         if (current === generation.current && beforeWrite === cartWrites.current && !(error instanceof ApiError && error.status === 401)) { availability(false); setError('cartUnavailable') }
       }
-    } catch (error) { if (current === generation.current && !(error instanceof ApiError && error.status === 401)) setError('unavailable') }
-    finally { if (reading.current === current) reading.current = null }
+    } catch (error) {
+      if (current === generation.current && !(error instanceof ApiError && error.status === 401)) setCatalogueFailed(true)
+    } finally {
+      if (reading.current === current) reading.current = null
+      if (current === generation.current) setCatalogueLoading(false)
+    }
   }, [controller, acceptCart, availability])
-  const checkCartVersion = useCallback(async () => {
+  const checkCartVersion = useCallback(async (manual = false) => {
     const current = generation.current
     if (reading.current === current || writing.current === current || document.hidden || !['guest', 'customer'].includes(controller.getSnapshot().phase)) return
     reading.current = current
     const beforeWrite = cartWrites.current
     try {
-      const revision = await controller.request((token, signal) => terminalCartApi.version(token, signal))
+      const revision = manual ? null : await controller.request((token, signal) => terminalCartApi.version(token, signal))
       if (current !== generation.current || beforeWrite !== cartWrites.current) return
-      if (!availableRef.current || revision.version !== cartRef.current.version) {
-        const basket = await controller.request((token, signal) => terminalApi.cart(token, signal, true))
+      if (!revision || !availableRef.current || revision.version !== cartRef.current.version) {
+        const basket = await controller.request((token, signal) => terminalApi.cart(token, signal, !manual))
         if (current !== generation.current || beforeWrite !== cartWrites.current) return
         acceptCart(basket)
       }
       availability(true); setUncertain(false)
-      setError(previous => previous === 'cartUnavailable' ? '' : previous)
+      setError(previous => manual || previous === 'cartUnavailable' || previous === 'unconfirmed' ? '' : previous)
     } catch (cause) {
       if (current === generation.current && beforeWrite === cartWrites.current && !(cause instanceof ApiError && cause.status === 401)) { availability(false); setError('cartUnavailable') }
     } finally { if (reading.current === current) reading.current = null }
@@ -68,6 +76,7 @@ function useCatalogueState() {
     // Guest items must disappear immediately on PIN/QR identity change, even
     // while the authoritative customer-cart read is pending or unavailable.
     acceptCart(emptyCart()); availability(false); setUncertain(false); setBusy(false)
+    setCatalogueFailed(false); setCatalogueLoading(false)
     setSearchText(''); setDescending(false); positions.current.clear()
     if (!active) {
       setProducts([]); setCategories([]); setCart(emptyCart()); setReady(false); setBusy(false)
@@ -100,7 +109,9 @@ function useCatalogueState() {
       } catch { if (current === generation.current) availability(false) }
     } finally { if (writing.current === current) writing.current = null; if (current === generation.current) setBusy(false) }
   }
-  return { categories, products, cart, ready, busy: busy || uncertain || !cartAvailable, error, refresh, setQuantity, positions, searchText, setSearchText, descending, setDescending, cartAvailable }
+  return { categories, products, cart, ready, busy: busy || uncertain || !cartAvailable, error, refresh,
+    catalogueFailed, catalogueLoading, refreshCart: checkCartVersion, setQuantity, positions,
+    searchText, setSearchText, descending, setDescending, cartAvailable }
 }
 
 type CatalogueState = ReturnType<typeof useCatalogueState>

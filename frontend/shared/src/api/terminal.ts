@@ -8,13 +8,7 @@ export type QrChallenge = components['schemas']['CustomerTerminalQrCreateOutput'
 export type CatalogueCategory = components['schemas']['CategoryOutput']
 export type CatalogueProduct = components['schemas']['ProductOutput']
 export type TerminalCart = components['schemas']['CartOutput']
-export interface TerminalAvailability {
-  maintenance: boolean
-  is_disabled: boolean
-  available: boolean
-  last_seen_at: string | null
-  unavailable_reason: string | null
-}
+export type TerminalAvailability = components['schemas']['AvailabilityOutput']
 const sessions = '/api/v1/terminals/sessions/'
 const customers = '/api/v1/auth/customers/terminal/'
 
@@ -34,6 +28,7 @@ export const terminalApi = {
   cart: (token: string, signal?: AbortSignal, background = false) => terminalRequest<TerminalCart>('/api/v1/terminals/cart/', { bearerToken: token, signal, background }),
   setQuantity: (token: string, id: number, quantity: number, expected_version: string, signal?: AbortSignal) => terminalRequest<TerminalCart>(`/api/v1/terminals/cart/items/${id}/`, { method: 'PUT', body: { quantity, expected_version }, bearerToken: token, signal }),
   clearCart: (token: string, expected_version: string, signal?: AbortSignal) => terminalRequest<TerminalCart>('/api/v1/terminals/cart/', { method: 'DELETE', body: { expected_version }, bearerToken: token, signal }),
+  payment: (token: string, order_id: string, action: components['schemas']['TerminalPaymentSessionInput']['action'], pin?: string, signal?: AbortSignal) => terminalRequest<TerminalSession>(sessions + 'payment/', { method: 'POST', bearerToken: token, body: {order_id, action, pin}, signal }),
   start: (signal?: AbortSignal) => terminalRequest<TerminalSession>(sessions, { method: 'POST', signal }),
   activity: (token: string, signal?: AbortSignal) => terminalRequest<TerminalSession>(sessions + 'activity/', { method: 'POST', bearerToken: token, signal }),
   end: (token: string, signal?: AbortSignal) => terminalRequest<void>(sessions + 'end/', { method: 'POST', bearerToken: token, signal }),

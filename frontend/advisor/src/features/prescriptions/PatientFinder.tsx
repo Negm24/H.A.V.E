@@ -1,3 +1,4 @@
+import { BrandLoading } from '@have/shared/brand'
 import { useEffect, useRef, useState } from "react";
 import { advisorApi, type Patient } from "@have/shared/api/advisor";
 import { latinDigits } from "@have/shared/auth/input";
@@ -57,7 +58,7 @@ export function PatientFinder({ phone, disabled, change, select, pending }: {
         }} />
     </label>
     {!canSearch && !phone && <small className="advisor-finder-help">{t("patientSearchHint")}</small>}
-    {task.busy && <small role="status">{t("loading")}</small>}
+    {task.busy && <BrandLoading compact>{t("loading")}</BrandLoading>}
     <ErrorNotice message={task.error} />
     {task.error && <button type="button" onClick={() => void search()} disabled={task.busy}>{t("retrySearch")}</button>}
     {open && <div className="advisor-patient-popover">

@@ -2,6 +2,8 @@ from django.urls import path
 from . import views
 from .inventory_views import ExternalView, ExternalSearchView, ExternalAdjustView, TransferView, CabinetView
 from .report_views import BusinessView, FleetView
+from .collection_policy_views import CollectionPolicyView
+from .reservation_request_views import ReservationDecisionView, ReservationQueueView
 from .inventory_views import ExternalProductsView, ExternalProductsSearchView, LoadPreviewView, LoadView, ReturnView
 
 urlpatterns = [
@@ -24,6 +26,9 @@ urlpatterns = [
     path("accounts/<str:pk>/action/", views.AccountActionView.as_view()),
     path("doctors/<str:pk>/decision/", views.DoctorDecisionView.as_view()),
     path("orders/<uuid:pk>/actions/", views.OrderActionView.as_view()),
+    path("orders/collection-policy/", CollectionPolicyView.as_view()),
+    path("orders/reservation-requests/", ReservationQueueView.as_view()),
+    path("orders/reservation-requests/<int:pk>/", ReservationDecisionView.as_view()),
     path("actions/<uuid:pk>/", views.ActionDetailView.as_view()),
     path("stock/adjust/", views.StockAdjustView.as_view()),
     path("kiosks/<str:pk>/maintenance/preview/", views.MaintenancePreviewView.as_view()),

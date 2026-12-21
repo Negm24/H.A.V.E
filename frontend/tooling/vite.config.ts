@@ -15,7 +15,7 @@ export function appConfig(port: number) {
     plugins: [react(), tailwindcss(), ownerBoundary(port), ...(port === 5173 ? [kioskTestGate(), kioskProxy()] : []), {
       name: 'bundled-font-licenses',
       generateBundle() {
-        for (const font of ['inter', 'noto-sans-arabic']) {
+        for (const font of ['inter', 'noto-sans-arabic', 'plus-jakarta-sans']) {
           this.emitFile({
             type: 'asset',
             fileName: `licenses/${font}-OFL.txt`,

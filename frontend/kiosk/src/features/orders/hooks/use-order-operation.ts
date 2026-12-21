@@ -9,7 +9,12 @@ export function useOrderOperation(identity = '', unavailableMessage = 'unavailab
     const current = generation.current
     if (running.current === current) return
     running.current = current; setBusy(true); if (clearError) setError('')
-    try { const value = await work(); return alive.current && current === generation.current ? value : undefined }
+    try {
+      const value = await work()
+      if (!alive.current || current !== generation.current) return undefined
+      setError('')
+      return value
+    }
     catch (cause) {
       if (alive.current && current === generation.current) setError(cause instanceof ApiError && cause.code === 'PAYMENT_CHECKING' ? 'checkingPaymentHelp' : cause instanceof ApiError && cause.code === 'CART_CHANGED' ? 'cartChanged' : cause instanceof ApiError && /saved.*card|card.*saved|payment method/i.test(cause.message) ? 'savedCard' : cause instanceof ApiError && cause.status === 409 ? 'conflict' : cause instanceof ApiError && cause.status === 0 ? 'uncertain' : unavailableMessage)
       return undefined

@@ -1,3 +1,4 @@
+import { BrandLoading } from '@have/shared/brand'
 import { useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { useTranslation } from '@have/shared/i18n'
@@ -22,7 +23,7 @@ export function ProductDetailPage() {
   const existing = cart?.items.find(item => item.product_id === Number(productId))?.quantity ?? 0
   const limit = Math.max(0, (product?.quantity_limit ?? 0) - existing), selected = Math.min(quantity, Math.max(1, limit)), arabic = i18n.language === 'ar'
   return <CatalogueLayout title={t('details')} back={typeof location.state?.from === 'string' && location.state.from.startsWith('/browse') ? location.state.from : '/browse/categories'}>
-    {!product ? <p role="status">{t(failed || !loading && !catalogueError ? 'unavailableProduct' : 'loading')}</p> : <article className="hub-product-detail">
+    {!product ? failed || !loading && !catalogueError ? <p role="status">{t('unavailableProduct')}</p> : <BrandLoading>{t('loading')}</BrandLoading> : <article className="hub-product-detail">
       <ImagePlaceholder className="hub-product-detail-image" src={product.image_url} label={t('image')} />
       <div className="hub-product-copy"><h2>{arabic ? product.name_ar : product.name_en} <bdi>{product.strength}</bdi></h2><p>{product.pack_description}</p>
         <div className="hub-detail-price"><strong>{product.price} {t('currency')}</strong><StockBadge quantity={product.stock_quantity} label={t(product.stock_quantity ? 'left' : 'outOfStock', { count: product.stock_quantity })} /><span className="prescription-badge">{t(product.requires_prescription ? 'prescription' : 'noPrescription')}</span></div>

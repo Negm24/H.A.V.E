@@ -14,6 +14,8 @@ class PickupPass(models.Model):
         (value, value) for value in ("ISSUED", "SCANNED", "COMPLETED", "DISMISSED", "REPLACED")
     ])
     scanned_at = models.DateTimeField(null=True, blank=True)
+    scanned_terminal = models.ForeignKey("terminals.Terminal", on_delete=models.PROTECT, null=True, blank=True)
+    collection_quote = models.TextField(blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["status", "expires_at"], name="pickup_active_expiry_idx")]

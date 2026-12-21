@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { AdminRecord } from '@have/shared/api/owner'
 import { date, text } from '../../../app/hooks'
 import { Badge, Empty } from '../../../components/ui'
+import { cabinetColumns, cabinetRows } from '../../inventory/cabinet-layout'
 
 // A schematic of the physical cabinet, not an inventory or peripheral-health report.
 function CabinetIllustration() {
@@ -21,9 +22,9 @@ function CabinetIllustration() {
     <text x="139" y="42" textAnchor="middle" fill="white" fontSize="12" fontWeight="800" letterSpacing="1">AUTO PHARM</text>
     <rect x="70" y="60" width="105" height="137" rx="13" fill="#9da6b1" />
     <rect x="74" y="64" width="97" height="129" rx="10" fill={`url(#${id}-glass)`} />
-    {Array.from({ length: 4 }, (_, row) => <g key={row}>
-      {Array.from({ length: 6 }, (_, column) => <path key={column} d={`M${80 + column * 14} ${82 + row * 27}h10l-2 8h-7Z`} fill="#9fa9b4" opacity=".85" />)}
-      <path d={`M79 ${92 + row * 27}h87`} stroke="#626c7b" strokeWidth="2" />
+    {Array.from({ length: cabinetRows }, (_, row) => <g key={row}>
+      {Array.from({ length: cabinetColumns }, (_, column) => <path key={column} d={`M${82 + column * 17} ${77 + row * 23}h10l-2 8h-7Z`} fill="#9fa9b4" opacity=".85" />)}
+      <path d={`M79 ${87 + row * 23}h87`} stroke="#626c7b" strokeWidth="2" />
     </g>)}
     <path d="M82 65 123 65 163 192 143 192Z" fill="white" opacity=".055" />
     <path d="M69 117v23" stroke="#8e98a4" strokeWidth="3" strokeLinecap="round" />

@@ -59,6 +59,28 @@ describe('Kiosk shared-cart version polling', () => {
     expect(test.api.cart).toHaveBeenCalledTimes(2)
     expect(output.cartAvailable).toBe(true)
   })
+  it('retries failed catalogue and cart reads independently', async () => {
+    await mount()
+    test.api.products.mockRejectedValueOnce(new Error('Catalogue unavailable'))
+    await act(async () => { await output.refresh() })
+    expect(output.ready).toBe(true)
+    expect(output.catalogueFailed).toBe(true)
+    expect(output.catalogueLoading).toBe(false)
+    await act(async () => { await output.refresh(false, true) })
+    expect(output.catalogueFailed).toBe(false)
+    expect(test.api.cart).toHaveBeenCalledTimes(1)
+
+    test.api.setQuantity.mockRejectedValueOnce(new Error('Write outcome unknown'))
+    test.api.cart.mockRejectedValueOnce(new Error('Cart unavailable'))
+    await act(async () => { await output.setQuantity(1, 2) })
+    expect(output.busy).toBe(true)
+    test.api.cart.mockResolvedValueOnce(basket('authoritative'))
+    await act(async () => { await output.refreshCart(true) })
+    expect(output.busy).toBe(false)
+    expect(output.cart.version).toBe('authoritative')
+    expect(test.api.setQuantity).toHaveBeenCalledTimes(1)
+    expect(test.api.products).toHaveBeenCalledTimes(3)
+  })
   it('does not let an older background basket overwrite a confirmed mutation', async () => {
     await mount()
     let finish!: (value: ReturnType<typeof basket>) => void
