@@ -1,0 +1,15 @@
+# Virtual Environment
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+
+# Vector database (we will add it later)
+chroma_db/
+
+# Test cache
+.pytest_cache/

@@ -1,0 +1,1027 @@
+{
+  "tests": [
+    {
+      "id": "headache_aching",
+      "input": {
+        "answers": {
+          "areas": [
+            "headache"
+          ],
+          "headache.feel": [
+            "aching"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Panadol Advance 500 mg"
+      ]
+    },
+    {
+      "id": "headache_throbbing",
+      "input": {
+        "answers": {
+          "areas": [
+            "headache"
+          ],
+          "headache.feel": [
+            "throbbing"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Panadol Migraine"
+      ]
+    },
+    {
+      "id": "headache_pressure",
+      "input": {
+        "answers": {
+          "areas": [
+            "headache"
+          ],
+          "headache.feel": [
+            "pressure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": []
+    },
+    {
+      "id": "sore_throat_pain",
+      "input": {
+        "answers": {
+          "areas": [
+            "sore_throat"
+          ],
+          "throat.feel": [
+            "sore_throat"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Ambropro 21 mg Lozenges",
+        "Strepsils Original Lozenges"
+      ]
+    },
+    {
+      "id": "muscle_lower_back",
+      "input": {
+        "answers": {
+          "areas": [
+            "muscle_joint"
+          ],
+          "muscle.feel": [
+            "aching_muscles"
+          ],
+          "muscle.context": [
+            "lower_back"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Voltaren Emulgel",
+        "Ibuprofen-EVA Pharma 400 mg"
+      ]
+    },
+    {
+      "id": "joint_ache",
+      "input": {
+        "answers": {
+          "areas": [
+            "muscle_joint"
+          ],
+          "muscle.feel": [
+            "aching_stiff_joints"
+          ],
+          "muscle.context": [
+            "swollen_joint_not_hot"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Ibuprofen-EVA Pharma 400 mg",
+        "Libradiclan Medicated Plaster",
+        "Fastum 2.5% Gel"
+      ]
+    },
+    {
+      "id": "fever_measured",
+      "input": {
+        "answers": {
+          "areas": [
+            "fever"
+          ],
+          "fever.feel": [
+            "measured_temperature"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Panadol Advance 500 mg",
+        "Paragesic 500 mg"
+      ]
+    },
+    {
+      "id": "fever_body_aches",
+      "input": {
+        "answers": {
+          "areas": [
+            "fever"
+          ],
+          "fever.feel": [
+            "fever_body_aches"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Panadol Advance 500 mg"
+      ]
+    },
+    {
+      "id": "nose_blocked",
+      "input": {
+        "answers": {
+          "areas": [
+            "blocked_nose"
+          ],
+          "nose.feel": [
+            "blocked_nose"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Otrivin 0.1%"
+      ]
+    },
+    {
+      "id": "heartburn_occasional",
+      "input": {
+        "answers": {
+          "areas": [
+            "heartburn"
+          ],
+          "heartburn.feel": [
+            "burning_heartburn"
+          ],
+          "heartburn.context": [
+            "occasionally"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Maalox Stomach Pain"
+      ]
+    },
+    {
+      "id": "allergy_sneezing",
+      "input": {
+        "answers": {
+          "areas": [
+            "allergy"
+          ],
+          "allergy.feel": [
+            "sneezing_itchy_nose"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Claritine 10 mg",
+        "Allerfen 120 mg"
+      ]
+    },
+    {
+      "id": "allergy_patches",
+      "input": {
+        "answers": {
+          "areas": [
+            "allergy"
+          ],
+          "allergy.feel": [
+            "raised_itchy_patches"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Zyrtec 10 mg"
+      ]
+    },
+    {
+      "id": "dry_skin_irritation",
+      "input": {
+        "answers": {
+          "areas": [
+            "dry_skin"
+          ],
+          "skin.feel": [
+            "mild_irritation_dry_intact_skin"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "mild"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Dexpanthenol Topical Cream"
+      ]
+    },
+    {
+      "id": "heartburn_burning_most_days",
+      "input": {
+        "answers": {
+          "areas": [
+            "heartburn"
+          ],
+          "heartburn.feel": [
+            "burning_heartburn"
+          ],
+          "heartburn.context": [
+            "most_days"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Omez 20 mg"
+      ]
+    },
+    {
+      "id": "sore_throat_swallowing_with_fever",
+      "input": {
+        "answers": {
+          "areas": [
+            "sore_throat"
+          ],
+          "throat.feel": [
+            "pain_when_swallowing",
+            "sore_throat_with_fever"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Ambropro 21 mg Lozenges",
+        "Strepsils Original Lozenges",
+        "Panadol Advance 500 mg"
+      ]
+    },
+    {
+      "id": "muscle_aching_after_exercise",
+      "input": {
+        "answers": {
+          "areas": [
+            "muscle_joint"
+          ],
+          "muscle.feel": [
+            "aching_muscles",
+            "pain_after_activity"
+          ],
+          "muscle.context": [
+            "exercise_strain"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Fastum 2.5% Gel",
+        "Voltaren Emulgel",
+        "Ibuprofen-EVA Pharma 400 mg"
+      ]
+    },
+    {
+      "id": "fever_body_aches_and_cold",
+      "input": {
+        "answers": {
+          "areas": [
+            "fever"
+          ],
+          "fever.feel": [
+            "fever_body_aches",
+            "fever_cold_symptoms"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Stopadol Cold & Flu"
+      ]
+    },
+    {
+      "id": "nose_cold_and_runny_blocked",
+      "input": {
+        "answers": {
+          "areas": [
+            "blocked_nose"
+          ],
+          "nose.feel": [
+            "stuffy_nose_during_cold",
+            "runny_blocked_nose"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Otrivin Baby Saline",
+        "Otrivin 0.1%"
+      ]
+    },
+    {
+      "id": "heartburn_sour_taste_after_meals",
+      "input": {
+        "answers": {
+          "areas": [
+            "heartburn"
+          ],
+          "heartburn.feel": [
+            "burning_sour_taste",
+            "after_meals_lying_down"
+          ],
+          "heartburn.context": [
+            "often_at_night"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Gaviscon Double Action Liquid",
+        "Gaviscon Double Action Sachets"
+      ]
+    },
+    {
+      "id": "heartburn_burning_and_sour_most_days",
+      "input": {
+        "answers": {
+          "areas": [
+            "heartburn"
+          ],
+          "heartburn.feel": [
+            "burning_heartburn",
+            "burning_sour_taste"
+          ],
+          "heartburn.context": [
+            "most_days"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Gaviscon Double Action Liquid",
+        "Omez 20 mg"
+      ]
+    },
+    {
+      "id": "allergy_sneezing_and_eyes",
+      "input": {
+        "answers": {
+          "areas": [
+            "allergy"
+          ],
+          "allergy.feel": [
+            "sneezing_itchy_nose",
+            "itchy_watery_eyes"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Claritine 10 mg",
+        "Allerfen 120 mg",
+        "Zyrtec 10 mg"
+      ]
+    },
+    {
+      "id": "dry_skin_flaky_and_rough",
+      "input": {
+        "answers": {
+          "areas": [
+            "dry_skin"
+          ],
+          "skin.feel": [
+            "dry_flaky",
+            "rough_dry_skin"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "mild"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "White Soft Paraffin Ointment",
+        "Adcocare 10% Cream"
+      ]
+    },
+    {
+      "id": "headache_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "headache"
+          ],
+          "headache.feel": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Panadol Advance 500 mg",
+        "Panadol Migraine"
+      ]
+    },
+    {
+      "id": "muscle_joint_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "muscle_joint"
+          ],
+          "muscle.feel": [
+            "not_sure"
+          ],
+          "muscle.context": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Ibuprofen-EVA Pharma 400 mg",
+        "Voltaren Emulgel",
+        "Libradiclan Medicated Plaster",
+        "Fastum 2.5% Gel"
+      ]
+    },
+    {
+      "id": "heartburn_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "heartburn"
+          ],
+          "heartburn.feel": [
+            "not_sure"
+          ],
+          "heartburn.context": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Maalox Stomach Pain",
+        "Gaviscon Double Action Liquid",
+        "Gaviscon Double Action Sachets",
+        "Omez 20 mg"
+      ]
+    },
+    {
+      "id": "allergy_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "allergy"
+          ],
+          "allergy.feel": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Claritine 10 mg",
+        "Zyrtec 10 mg",
+        "Allerfen 120 mg"
+      ]
+    },
+    {
+      "id": "dry_skin_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "dry_skin"
+          ],
+          "skin.feel": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "mild"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "White Soft Paraffin Ointment",
+        "Adcocare 10% Cream",
+        "Dexpanthenol Topical Cream"
+      ]
+    },
+    {
+      "id": "sore_throat_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "sore_throat"
+          ],
+          "throat.feel": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Ambropro 21 mg Lozenges",
+        "Strepsils Original Lozenges"
+      ]
+    },
+    {
+      "id": "fever_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "fever"
+          ],
+          "fever.feel": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Panadol Advance 500 mg",
+        "Paragesic 500 mg"
+      ]
+    },
+    {
+      "id": "blocked_nose_not_sure",
+      "input": {
+        "answers": {
+          "areas": [
+            "blocked_nose"
+          ],
+          "nose.feel": [
+            "not_sure"
+          ],
+          "duration": [
+            "days"
+          ],
+          "severity": [
+            "moderate"
+          ],
+          "age": [
+            "adult"
+          ],
+          "urgent": [
+            "none"
+          ],
+          "history": [
+            "none"
+          ]
+        },
+        "demo_consent": true
+      },
+      "expected_medicines": [
+        "Otrivin 0.1%",
+        "Otrivin Baby Saline"
+      ]
+    }
+  ]
+}
