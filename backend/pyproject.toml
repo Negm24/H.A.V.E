@@ -4,20 +4,41 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "argon2-cffi>=25.1.0",
+    "chromadb>=1.5,<2",
     "cryptography>=46.0.0",
     "django>=5.2,<5.3",
     "django-environ>=0.14.0",
     "djangorestframework>=3.18.3",
     "drf-spectacular>=0.30.0",
     "drf-spectacular-sidecar>=2026.10.1",
+    "httpx>=0.28,<1",
     "phonenumbers>=9.0.40",
     "pillow>=12.0.0",
     "psycopg[binary]>=3.3.6",
     "pyjwt>=2.15.1",
     "pyotp>=2.9.0",
     "pypdf>=6,<7",
+    "python-dotenv>=1.2,<2",
+    "rank-bm25>=0.2.2,<1",
     "redis>=8.1.0",
+    "sentence-transformers>=6,<7",
+    "torch>=2.10,<3",
     "uvicorn>=0.35,<1",
     "weasyprint>=68,<71",
     "websockets>=15,<17",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9,<10",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
 ]

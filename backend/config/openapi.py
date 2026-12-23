@@ -26,6 +26,7 @@ TERMINAL_CART = "Terminal · Cart"
 ADVISOR_SIGNUP = "Advisor · Doctor signup"
 ADVISOR_SESSION = "Advisor · Doctor session"
 ADVISOR_PASSWORD_RECOVERY = "Advisor · Password recovery"
+ADVISOR_MEDICINE_RECOMMENDATIONS = "Advisor · Medicine recommendations"
 
 OWNER_SESSION = "Owner · Session"
 OWNER_PASSWORD_RECOVERY = "Owner · Password recovery"
@@ -64,6 +65,7 @@ TAGS = [
                                              "sign-out. " + _ADVISOR_AUTH},
     {"name": ADVISOR_PASSWORD_RECOVERY, "description": "Forgot password from the Advisor login page: request → verify → "
                                                        "complete. " + _ANONYMOUS},
+    {"name": ADVISOR_MEDICINE_RECOMMENDATIONS, "description": "Informational medicine catalog retrieval from symptom questionnaire answers. " + _ANONYMOUS},
     {"name": OWNER_SESSION, "description": "Owner sign-in (session cookie, 10 min idle / 2 h maximum), current owner, "
                                            "sign-out. Owners are provisioned privately."},
     {"name": OWNER_PASSWORD_RECOVERY, "description": "Forgot password from the owner login page: request → verify → "

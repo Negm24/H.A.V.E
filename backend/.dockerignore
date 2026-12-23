@@ -1,4 +1,6 @@
 .venv/
+apps/medicine_rag/.venv/
+apps/medicine_rag/chroma_db/
 venv/
 __pycache__/
 *.py[cod]

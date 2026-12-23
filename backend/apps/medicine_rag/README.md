@@ -76,7 +76,6 @@ HAVE-Medicine-RAG/
 │   ├── generation/
 │   └── evaluation/
 ├── tests/
-├── requirements.txt
 ├── .env
 └── README.md
 ```
@@ -124,11 +123,14 @@ Activate it:
 .venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+Install dependencies from the main `backend/` project (`backend/pyproject.toml` + `backend/uv.lock`):
 
 ```bash
-pip install -r requirements.txt
+cd backend
+uv sync --locked
 ```
+
+For the standalone Streamlit manual testing UI (`app.py`), also install `streamlit` and `requests` in your local environment.
 
 ## Environment Configuration
 
