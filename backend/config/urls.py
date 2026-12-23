@@ -41,6 +41,7 @@ urlpatterns = [
     path("api/v1/hub/prescriptions/<uuid:prescription_id>/", CustomerPrescriptionDetailView.as_view(), name="hub-prescription-detail"),
     path("api/v1/hub/prescriptions/<uuid:prescription_id>/claim/", CustomerPrescriptionClaimView.as_view(), name="hub-prescription-claim"),
     path("api/v1/advisor/", include("apps.prescriptions.urls")),
+    path("api/v1/advisor/", include("apps.medicine_rag.api.urls")),
     path("api/v1/owner/technical/frontend-maintenance/", FrontendMaintenanceListView.as_view()),
     path("api/v1/owner/technical/frontend-maintenance/<str:app>/", FrontendMaintenanceView.as_view()),
     path("api/v1/owner/technical/", include(technical_urls)),

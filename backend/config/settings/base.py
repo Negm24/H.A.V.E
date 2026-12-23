@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.operations.apps.OperationsConfig",
     "apps.observability.apps.ObservabilityConfig",
     "apps.prescriptions.apps.PrescriptionsConfig",
+    "apps.medicine_rag.apps.MedicineRagConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
