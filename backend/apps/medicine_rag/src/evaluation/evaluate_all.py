@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from src.generation.generation import SAFETY_FIELDS, SAFETY_PREFIXES
 from src.retrieval.dense.dense_retriever import DenseRetriever
 from src.retrieval.hybird.hybrid_retriever import HybridRetriever
 from src.retrieval.lexical.bm25_retriever import BM25Retriever
@@ -19,10 +20,21 @@ def load_json(filename):
         return json.load(file)
 
 
+def _is_safety_field(key):
+    lowered = key.lower()
+    if lowered == "allergy.feel":
+        return False
+    return lowered in SAFETY_FIELDS or lowered.startswith(SAFETY_PREFIXES)
+
+
 def is_not_sure_fallback(payload):
     """Return True when symptom detail fields exist and every detail value is 'not_sure'."""
     answers = payload["answers"]
-    detail_keys = [key for key in answers if key not in METADATA_FIELDS]
+    detail_keys = [
+        key
+        for key in answers
+        if key not in METADATA_FIELDS and not _is_safety_field(key)
+    ]
     if not detail_keys:
         return False
 
@@ -46,10 +58,9 @@ def format_frontend_input(payload):
         return f"symptom category: {readable_areas}"
 
     parts = []
-    ignored_fields = {"urgent", "history"}
 
     for key, value in answers.items():
-        if key in ignored_fields:
+        if _is_safety_field(key):
             continue
 
         values = value if isinstance(value, list) else [value]

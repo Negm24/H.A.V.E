@@ -97,8 +97,11 @@ class MedicineGenerator:
         safe_answers = {
             key: value
             for key, value in answers.items()
-            if key.lower() not in SAFETY_FIELDS
-            and not key.lower().startswith(SAFETY_PREFIXES)
+            if key.lower() == "allergy.feel"
+            or (
+                key.lower() not in SAFETY_FIELDS
+                and not key.lower().startswith(SAFETY_PREFIXES)
+            )
         } if isinstance(answers, dict) else {}
 
         areas = answers.get("areas", []) if isinstance(answers, dict) else []

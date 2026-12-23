@@ -1,8 +1,9 @@
 import chromadb
+from src.vector_store.chroma_store import CHROMA_PATH
 
 def test_chroma_collection():
     client = chromadb.PersistentClient(
-        path="./chroma_db"
+        path=str(CHROMA_PATH)
     )
 
     collection = client.get_collection(
@@ -13,7 +14,7 @@ def test_chroma_collection():
 
 def test_saved_medicine_exists():
     client = chromadb.PersistentClient(
-        path="./chroma_db"
+        path=str(CHROMA_PATH)
     )
 
     collection = client.get_collection(

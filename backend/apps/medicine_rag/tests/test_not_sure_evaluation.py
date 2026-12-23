@@ -78,7 +78,57 @@ def test_format_frontend_input_not_sure_fallback_and_partial():
     assert not is_not_sure_fallback(partial_not_sure)
     assert format_frontend_input(partial_not_sure) == (
         "areas: heartburn. heartburn feel: burning sour taste. "
-        "duration: days. severity: moderate. age: adult"
+        "duration: days. severity: moderate"
+    )
+
+
+def test_safety_fields_excluded_from_retrieval_and_not_sure_fallback():
+    specific_with_safety = {
+        "answers": {
+            "areas": ["headache"],
+            "headache.feel": ["aching"],
+            "duration": ["days"],
+            "severity": ["moderate"],
+            "age": ["adult"],
+            "urgent": ["none"],
+            "history": ["allergy", "condition"],
+            "allergy.medicine": ["antibiotic"],
+            "conditions": ["diabetes"],
+            "medications": ["aspirin"],
+            "pregnancy": ["no"],
+            "breastfeeding": ["no"],
+            "allergies": ["penicillin"],
+        }
+    }
+    assert format_frontend_input(specific_with_safety) == (
+        "areas: headache. headache feel: aching. duration: days. severity: moderate"
+    )
+
+    not_sure_with_safety = {
+        "answers": {
+            "areas": ["headache"],
+            "headache.feel": ["not_sure"],
+            "duration": ["days"],
+            "severity": ["moderate"],
+            "age": ["adult"],
+            "urgent": ["none"],
+            "history": ["allergy", "condition"],
+            "allergy.medicine": ["antibiotic"],
+            "conditions": ["diabetes"],
+        }
+    }
+    assert is_not_sure_fallback(not_sure_with_safety)
+    assert format_frontend_input(not_sure_with_safety) == "symptom category: headache"
+
+    allergy_symptom_with_safety = {
+        "answers": {
+            "areas": ["allergy"],
+            "allergy.feel": ["sneezing_itchy_nose"],
+            "allergy.medicine": ["penicillin"],
+        }
+    }
+    assert format_frontend_input(allergy_symptom_with_safety) == (
+        "areas: allergy. allergy feel: sneezing itchy nose"
     )
 
 

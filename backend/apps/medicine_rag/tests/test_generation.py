@@ -294,3 +294,55 @@ def test_generate_not_sure_fallback_sets_category_fallback(monkeypatch):
     )
     assert result["query_mode"] == "not_sure_fallback"
     assert result["selected_medicines"][0]["relevance_level"] == "category_fallback"
+
+
+def test_generate_preserves_allergy_feel_while_stripping_allergy_medicine(monkeypatch):
+    captured = {}
+    llm_payload = json.dumps(
+        {
+            "status": "matched",
+            "selected_medicines": [
+                {
+                    "medicine_name": "Panadol Advance 500 mg",
+                    "relevance_level": "high",
+                    "reason": "Matched.",
+                    "catalog_evidence": ["Evidence."],
+                }
+            ],
+            "excluded_medicines": [
+                {"medicine_name": "Paragesic 500 mg", "reason": "No match."},
+                {"medicine_name": "Panadol Migraine", "reason": "No match."},
+            ],
+            "summary": "Selected one medicine.",
+            "insufficient_info_note": None,
+        }
+    )
+
+    def fake_llm(system_prompt, user_prompt):
+        captured["user_prompt"] = user_prompt
+        return llm_payload
+
+    monkeypatch.setattr("src.generation.generation.llm_generate", fake_llm)
+
+    symptom_input = {
+        "answers": {
+            "areas": ["allergy"],
+            "allergy.feel": ["sneezing_itchy_nose"],
+            "duration": ["days"],
+            "severity": ["moderate"],
+            "age": ["adult"],
+            "urgent": ["none"],
+            "history": ["allergy", "condition"],
+            "allergy.medicine": ["penicillin"],
+            "conditions": ["asthma"],
+        }
+    }
+    MedicineGenerator().generate(symptom_input, _sample_candidates())
+
+    sent = json.loads(captured["user_prompt"])
+    assert sent["symptom_input"] == {
+        "areas": ["allergy"],
+        "allergy.feel": ["sneezing_itchy_nose"],
+        "duration": ["days"],
+        "severity": ["moderate"],
+    }
